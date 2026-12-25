@@ -2813,13 +2813,6 @@ function drawHud() {
   if (interfaceState.state !== "playing") {
     return;
   }
-  drawPolishedHud();
-  return;
-
-  if (activeLevel === 2) {
-    drawLevelTwoHud();
-    return;
-  }
 
   function drawInterfaceButton(rect, label, accentColor) {
     roundedRect(
@@ -2860,6 +2853,13 @@ function drawHud() {
       context.lineTo(rect.x + 20, rect.y + 18);
       context.stroke();
     }
+  }
+  drawPolishedHud();
+  return;
+
+  if (activeLevel === 2) {
+    drawLevelTwoHud();
+    return;
   }
 
   function drawGameTitle() {
