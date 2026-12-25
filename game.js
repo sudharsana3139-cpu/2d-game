@@ -41,6 +41,42 @@ const thermalMechanism = {
   height: 90,
 };
 
+const puzzleState = {
+  hiddenPlatform: {
+    x: 760,
+    y: 390,
+    width: 90,
+    height: 20,
+    revealed: false,
+  },
+  movablePlatform: {
+    x: 840,
+    y: 410,
+    width: 120,
+    height: 20,
+    targetY: 410,
+  },
+  elevatedPlatforms: [
+    { x: 920, y: 350, width: 130, height: 20 },
+    { x: 1070, y: 290, width: 120, height: 20 },
+    { x: 1080, y: 390, width: 90, height: 20 },
+  ],
+  gateSwitch: {
+    x: 1040,
+    y: 430,
+    width: 42,
+    height: 54,
+    active: false,
+  },
+  gate: {
+    x: 1170,
+    y: 390,
+    width: 28,
+    height: 96,
+    open: false,
+  },
+};
+
 const bimetallicAssembly = {
   nodeA: { x: 532, y: 455 },
   nodeB: { x: 718, y: 455 },
@@ -707,6 +743,22 @@ function updateCircuitLatches(deltaTime) {
   }
 }
 
+function updatePuzzlePlatforms(deltaTime) {
+  const emberLatch = circuitLatches[0];
+  const jadeLatch = circuitLatches[1];
+  const sunLatch = circuitLatches[2];
+  const hiddenPlatform = puzzleState.hiddenPlatform;
+  const movablePlatform = puzzleState.movablePlatform;
+
+  hiddenPlatform.revealed = emberLatch.activated;
+  movablePlatform.targetY = jadeLatch.activated ? 350 : 410;
+  movablePlatform.y +=
+    (movablePlatform.targetY - movablePlatform.y) *
+    Math.min(1, deltaTime * 4);
+  puzzleState.gate.open =
+    puzzleState.gateSwitch.active && sunLatch.activated;
+}
+
 function attemptLatchActivation() {
   const currentTemperature =
     bimetallicAssembly.temperatureA;
@@ -929,6 +981,104 @@ function drawThermalBridge() {
   }
 }
 
+function drawPuzzlePlatforms(time) {
+  const hiddenPlatform = puzzleState.hiddenPlatform;
+  if (hiddenPlatform.revealed) {
+    const pulse = 0.5 + Math.sin(time * 0.004) * 0.5;
+    context.fillStyle = `rgba(113, 193, 156, ${0.55 + pulse * 0.25})`;
+    context.fillRect(
+      hiddenPlatform.x,
+      hiddenPlatform.y,
+      hiddenPlatform.width,
+      hiddenPlatform.height
+    );
+    context.fillStyle = "#d7b45a";
+    context.fillRect(
+      hiddenPlatform.x,
+      hiddenPlatform.y,
+      hiddenPlatform.width,
+      3
+    );
+  }
+
+  const movablePlatform = puzzleState.movablePlatform;
+  context.fillStyle = "#4d806b";
+  context.fillRect(
+    movablePlatform.x,
+    movablePlatform.y,
+    movablePlatform.width,
+    movablePlatform.height
+  );
+  context.fillStyle = "#d7b45a";
+  context.fillRect(
+    movablePlatform.x,
+    movablePlatform.y,
+    movablePlatform.width,
+    3
+  );
+  context.strokeStyle = "rgba(216, 180, 90, 0.55)";
+  context.lineWidth = 2;
+  for (let x = movablePlatform.x + 14; x < movablePlatform.x + movablePlatform.width; x += 24) {
+    line(x, movablePlatform.y + 8, x + 10, movablePlatform.y + 8);
+  }
+
+  for (const platform of puzzleState.elevatedPlatforms) {
+    context.fillStyle = "#31594f";
+    context.fillRect(platform.x, platform.y, platform.width, platform.height);
+    context.fillStyle = "#c2a151";
+    context.fillRect(platform.x, platform.y, platform.width, 3);
+    context.fillStyle = "rgba(183, 218, 185, 0.12)";
+    context.fillRect(platform.x + 8, platform.y + 8, platform.width - 16, 4);
+  }
+}
+
+function drawGateSwitch(time) {
+  const gateSwitch = puzzleState.gateSwitch;
+  const sunLatch = circuitLatches[2];
+  const pulse = 0.5 + Math.sin(time * 0.004) * 0.5;
+  const isReady = sunLatch.activated;
+  const activeColor = gateSwitch.active ? "#6cdda2" : "#9e674b";
+
+  context.save();
+  context.translate(gateSwitch.x, gateSwitch.y);
+  const glow = createRadialGradient(21, 27, 2, 21, 27, 45, [
+    [0, `rgba(215, 180, 90, ${isReady ? 0.18 + pulse * 0.12 : 0.08})`],
+    [1, "rgba(215, 180, 90, 0)"],
+  ]);
+  context.fillStyle = glow;
+  context.fillRect(-24, -18, 90, 90);
+  roundedRect(0, 0, 42, 54, 8, "#17352f", "#d2ad57", 2);
+  circle(21, 27, 11, activeColor, "#d8c17a", 2);
+  context.fillStyle = gateSwitch.active ? "#d7f1c8" : "#e0a078";
+  context.fillRect(17, 17, 8, 20);
+  context.fillStyle = "#d7b45a";
+  context.font = "bold 9px Georgia";
+  context.textAlign = "center";
+  context.fillText(isReady ? "GATE" : "LOCKED", 21, 68);
+  context.restore();
+}
+
+function drawGate() {
+  const gate = puzzleState.gate;
+  if (gate.open) {
+    context.fillStyle = "rgba(224, 195, 104, 0.42)";
+    context.fillRect(gate.x, gate.y + gate.height - 5, gate.width, 5);
+    context.fillStyle = "#69d69b";
+    context.fillRect(gate.x, gate.y + gate.height - 8, gate.width, 3);
+    return;
+  }
+
+  context.fillStyle = "#1d3b37";
+  context.fillRect(gate.x, gate.y, gate.width, gate.height);
+  context.strokeStyle = "#d7b45a";
+  context.lineWidth = 3;
+  for (let x = gate.x + 5; x < gate.x + gate.width; x += 8) {
+    line(x, gate.y + 4, x, gate.y + gate.height - 4);
+  }
+  context.fillStyle = "#d8c17a";
+  context.fillRect(gate.x - 4, gate.y - 4, gate.width + 8, 8);
+}
+
 function resetPlayer() {
   player.x = PLAYER_SPAWN_X;
   player.y = PLAYER_SPAWN_Y;
@@ -958,7 +1108,24 @@ function resetGame() {
     latch.activated = false;
     latch.feedback = 0;
   }
+  puzzleState.hiddenPlatform.revealed = false;
+  puzzleState.movablePlatform.y = 410;
+  puzzleState.movablePlatform.targetY = 410;
+  puzzleState.gateSwitch.active = false;
+  puzzleState.gate.open = false;
   resetPlayer();
+}
+
+function getActivePlatforms() {
+  const activePlatforms = [...platforms, ...puzzleState.elevatedPlatforms];
+  if (thermalBridge.active) {
+    activePlatforms.push(thermalBridge);
+  }
+  if (puzzleState.hiddenPlatform.revealed) {
+    activePlatforms.push(puzzleState.hiddenPlatform);
+  }
+  activePlatforms.push(puzzleState.movablePlatform);
+  return activePlatforms;
 }
 
 function loseHealth() {
@@ -975,9 +1142,7 @@ function loseHealth() {
 }
 
 function isOverlappingPlatform(previousBottom, currentBottom) {
-  const activePlatforms = thermalBridge.active
-    ? [...platforms, thermalBridge]
-    : platforms;
+  const activePlatforms = getActivePlatforms();
   return activePlatforms.some((platform) => {
     const horizontalOverlap =
       player.x + player.width > platform.x &&
@@ -1014,9 +1179,36 @@ function updatePlayer(deltaTime) {
   }
   input.jumpQueued = false;
 
+  const previousX = player.x;
   const previousBottom = player.y + player.height;
   player.x += player.velocityX * deltaTime;
   player.x = Math.max(0, Math.min(GAME_WIDTH - player.width, player.x));
+
+  const gate = puzzleState.gate;
+  const verticalOverlap =
+    player.y < gate.y + gate.height &&
+    player.y + player.height > gate.y;
+  if (!gate.open && verticalOverlap) {
+    const previousRight = previousX + player.width;
+    const currentRight = player.x + player.width;
+    const previousLeft = previousX;
+    const currentLeft = player.x;
+    if (
+      player.velocityX > 0 &&
+      previousRight <= gate.x &&
+      currentRight > gate.x
+    ) {
+      player.x = gate.x - player.width;
+      player.velocityX = 0;
+    } else if (
+      player.velocityX < 0 &&
+      previousLeft >= gate.x + gate.width &&
+      currentLeft < gate.x + gate.width
+    ) {
+      player.x = gate.x + gate.width;
+      player.velocityX = 0;
+    }
+  }
 
   player.velocityY += PLAYER_GRAVITY * deltaTime;
   player.y += player.velocityY * deltaTime;
@@ -1025,9 +1217,7 @@ function updatePlayer(deltaTime) {
   player.grounded = false;
 
   if (player.velocityY >= 0 && isOverlappingPlatform(previousBottom, currentBottom)) {
-    const activePlatforms = thermalBridge.active
-      ? [...platforms, thermalBridge]
-      : platforms;
+    const activePlatforms = getActivePlatforms();
     const landingPlatform = activePlatforms.find((platform) => {
       const horizontalOverlap =
         player.x + player.width > platform.x &&
@@ -1189,6 +1379,7 @@ function drawHud() {
   context.fillText("MOUSE: ACTIVATE THERMAL BRIDGE", GAME_WIDTH - 32, 72);
   context.fillText("Q / E OR WHEEL: ADJUST STRIP ANGLE", GAME_WIDTH - 32, 96);
   context.fillText("H / C: HEAT / COOL CURRENT NODE", GAME_WIDTH - 32, 120);
+  context.fillText("G / MOUSE: TOGGLE GATE SWITCH", GAME_WIDTH - 32, 144);
 }
 
 function drawFailure() {
@@ -1219,6 +1410,9 @@ function render(time) {
   drawJadePlatform();
   drawPit();
   drawThermalBridge();
+  drawPuzzlePlatforms(time);
+  drawGateSwitch(time);
+  drawGate();
   drawGardenWall();
   drawPavilion();
   drawLantern(312, 420, 0.76, 1);
@@ -1246,6 +1440,7 @@ function frame(time) {
   previousFrameTime = time;
   updateBimetallicAssembly(deltaTime);
   updateCircuitLatches(deltaTime);
+  updatePuzzlePlatforms(deltaTime);
   updatePlayer(deltaTime);
   render(time);
   window.requestAnimationFrame(frame);
@@ -1288,6 +1483,9 @@ window.addEventListener("keydown", (event) => {
     input.cool = true;
     attemptLatchActivation();
   }
+  if (key === "g" && !event.repeat) {
+    toggleGateSwitch();
+  }
   if (key === "enter" && player.failed) {
     resetGame();
   }
@@ -1327,8 +1525,31 @@ function isPointerOnThermalMechanism(event) {
   );
 }
 
+function isPointerOnGateSwitch(event) {
+  const point = getCanvasPoint(event);
+  const gateSwitch = puzzleState.gateSwitch;
+  return (
+    point.x >= gateSwitch.x &&
+    point.x <= gateSwitch.x + gateSwitch.width &&
+    point.y >= gateSwitch.y &&
+    point.y <= gateSwitch.y + gateSwitch.height
+  );
+}
+
+function toggleGateSwitch() {
+  const sunLatch = circuitLatches[2];
+  if (!sunLatch.activated) {
+    playLatchTone("locked");
+    return;
+  }
+  puzzleState.gateSwitch.active = !puzzleState.gateSwitch.active;
+  playLatchTone("activated");
+}
+
 canvas.addEventListener("pointermove", (event) => {
-  canvas.style.cursor = isPointerOnThermalMechanism(event)
+  canvas.style.cursor =
+    isPointerOnThermalMechanism(event) ||
+    isPointerOnGateSwitch(event)
     ? "pointer"
     : "default";
 });
@@ -1351,7 +1572,9 @@ canvas.addEventListener("wheel", (event) => {
 canvas.addEventListener("pointerdown", (event) => {
   canvas.setPointerCapture(event.pointerId);
   if (event.pointerType === "mouse") {
-    if (isPointerOnThermalMechanism(event)) {
+    if (isPointerOnGateSwitch(event)) {
+      toggleGateSwitch();
+    } else if (isPointerOnThermalMechanism(event)) {
       attemptLatchActivation();
       if (!thermalControl.active) {
         thermalControl.active = true;
