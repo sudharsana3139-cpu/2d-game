@@ -12,6 +12,12 @@ const PLAYER_SPEED = 270;
 const PLAYER_JUMP_SPEED = 590;
 const PLAYER_SPAWN_X = 240;
 const PLAYER_SPAWN_Y = 486 - PLAYER_HEIGHT;
+const MIN_TEMPERATURE = 10;
+const MAX_TEMPERATURE = 100;
+const HEATING_RATE = 28;
+const COOLING_RATE = 24;
+const BEND_PER_TEMPERATURE_DEGREE = 1.15;
+const MAX_BEND_ANGLE = 45;
 
 const platforms = [
   { x: 0, y: 486, width: 550, height: 234 },
@@ -38,16 +44,22 @@ const bimetallicAssembly = {
   nodeB: { x: 718, y: 455 },
   temperatureA: 18,
   temperatureB: 82,
-  heated: true,
   angleOffset: 0,
   bend: 0,
   targetBend: 0,
+};
+
+const thermalControl = {
+  active: false,
+  mode: "heating",
 };
 
 const input = {
   left: false,
   right: false,
   jumpQueued: false,
+  heat: false,
+  cool: false,
 };
 
 const player = {
@@ -570,13 +582,49 @@ function drawPit() {
   line(558, 674, 682, 674);
 }
 
+function clampTemperature(value) {
+  return Math.max(
+    MIN_TEMPERATURE,
+    Math.min(MAX_TEMPERATURE, value)
+  );
+}
+
+function updateTemperatureSystem(deltaTime) {
+  let operation = null;
+  if (input.heat) {
+    operation = "heating";
+  } else if (input.cool) {
+    operation = "cooling";
+  } else if (thermalControl.active) {
+    operation = thermalControl.mode;
+  }
+
+  if (operation === "heating") {
+    bimetallicAssembly.temperatureA = clampTemperature(
+      bimetallicAssembly.temperatureA +
+        HEATING_RATE * deltaTime
+    );
+  } else if (operation === "cooling") {
+    bimetallicAssembly.temperatureA = clampTemperature(
+      bimetallicAssembly.temperatureA -
+        COOLING_RATE * deltaTime
+    );
+  }
+}
+
 function updateBimetallicAssembly(deltaTime) {
+  updateTemperatureSystem(deltaTime);
   const temperatureDifference =
     bimetallicAssembly.temperatureA -
     bimetallicAssembly.temperatureB;
-  bimetallicAssembly.targetBend =
-    temperatureDifference * 0.82 +
-    bimetallicAssembly.angleOffset;
+  bimetallicAssembly.targetBend = Math.max(
+    -MAX_BEND_ANGLE,
+    Math.min(
+      MAX_BEND_ANGLE,
+      temperatureDifference * BEND_PER_TEMPERATURE_DEGREE +
+        bimetallicAssembly.angleOffset
+    )
+  );
   bimetallicAssembly.bend +=
     (bimetallicAssembly.targetBend - bimetallicAssembly.bend) *
     Math.min(1, deltaTime * 5);
@@ -646,6 +694,30 @@ function drawThermalMechanism(time) {
   context.fillText(`${Math.round(bimetallicAssembly.temperatureB)} C`, nodeB.x, 433);
 
   context.fillStyle = "rgba(220, 230, 213, 0.82)";
+  context.font = "10px Georgia";
+  context.fillText(
+    `CURRENT ${Math.round(bimetallicAssembly.temperatureA)} C`,
+    nodeA.x,
+    514
+  );
+  context.fillText(
+    `RANGE ${MIN_TEMPERATURE}-${MAX_TEMPERATURE} C`,
+    nodeB.x,
+    514
+  );
+  context.fillStyle = thermalControl.active
+    ? "#f2d270"
+    : "rgba(220, 230, 213, 0.55)";
+  context.font = "bold 10px Georgia";
+  context.fillText(
+    thermalControl.active
+      ? `MODE ${thermalControl.mode.toUpperCase()}`
+      : "MODE INACTIVE",
+    625,
+    420
+  );
+
+  context.fillStyle = "rgba(220, 230, 213, 0.82)";
   context.font = "11px Georgia";
   context.fillText(
     `BEND ${Math.round(bimetallicAssembly.bend)} DEG`,
@@ -703,12 +775,15 @@ function resetPlayer() {
 function resetGame() {
   player.health = 3;
   thermalBridge.active = false;
-  bimetallicAssembly.heated = true;
   bimetallicAssembly.temperatureA = 18;
   bimetallicAssembly.temperatureB = 82;
   bimetallicAssembly.angleOffset = 0;
   bimetallicAssembly.bend = 0;
   bimetallicAssembly.targetBend = 0;
+  thermalControl.active = false;
+  thermalControl.mode = "heating";
+  input.heat = false;
+  input.cool = false;
   resetPlayer();
 }
 
@@ -939,6 +1014,7 @@ function drawHud() {
   context.font = "14px Georgia";
   context.fillText("MOUSE: ACTIVATE THERMAL BRIDGE", GAME_WIDTH - 32, 72);
   context.fillText("Q / E OR WHEEL: ADJUST STRIP ANGLE", GAME_WIDTH - 32, 96);
+  context.fillText("H / C: HEAT / COOL CURRENT NODE", GAME_WIDTH - 32, 120);
 }
 
 function drawFailure() {
@@ -1028,6 +1104,12 @@ window.addEventListener("keydown", (event) => {
     bimetallicAssembly.angleOffset =
       Math.min(35, bimetallicAssembly.angleOffset + 5);
   }
+  if (key === "h") {
+    input.heat = true;
+  }
+  if (key === "c") {
+    input.cool = true;
+  }
   if (key === "enter" && player.failed) {
     resetGame();
   }
@@ -1040,6 +1122,12 @@ window.addEventListener("keyup", (event) => {
   }
   if (key === "arrowright" || key === "d") {
     input.right = false;
+  }
+  if (key === "h") {
+    input.heat = false;
+  }
+  if (key === "c") {
+    input.cool = false;
   }
 });
 
@@ -1086,11 +1174,14 @@ canvas.addEventListener("pointerdown", (event) => {
   canvas.setPointerCapture(event.pointerId);
   if (event.pointerType === "mouse") {
     if (isPointerOnThermalMechanism(event)) {
-      bimetallicAssembly.heated = !bimetallicAssembly.heated;
-      bimetallicAssembly.temperatureA =
-        bimetallicAssembly.heated ? 18 : 82;
-      bimetallicAssembly.temperatureB =
-        bimetallicAssembly.heated ? 82 : 18;
+      if (!thermalControl.active) {
+        thermalControl.active = true;
+        thermalControl.mode = "heating";
+      } else if (thermalControl.mode === "heating") {
+        thermalControl.mode = "cooling";
+      } else {
+        thermalControl.active = false;
+      }
     }
     return;
   }
