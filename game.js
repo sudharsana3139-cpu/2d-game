@@ -1652,6 +1652,212 @@ function drawCounterweightSystem(time) {
   }
 }
 
+function drawLevelTwoPlatforms() {
+  for (const platform of levelTwoPlatforms) {
+    context.fillStyle = "#31594f";
+    context.fillRect(
+      platform.x,
+      platform.y,
+      platform.width,
+      platform.height
+    );
+    context.fillStyle = "#d7b45a";
+    context.fillRect(
+      platform.x,
+      platform.y,
+      platform.width,
+      3
+    );
+    context.fillStyle = "rgba(183, 218, 185, 0.12)";
+    context.fillRect(
+      platform.x + 8,
+      platform.y + 8,
+      platform.width - 16,
+      4
+    );
+  }
+}
+
+function drawLevelTwoAssembly(time) {
+  const assembly = levelTwoAssembly;
+  const pulse = 0.5 + Math.sin(time * 0.004) * 0.5;
+  const baseX = assembly.x;
+  const baseY = assembly.y;
+
+  context.save();
+  const glow = createRadialGradient(
+    baseX + 195,
+    baseY + 90,
+    4,
+    baseX + 195,
+    baseY + 90,
+    210,
+    [
+      [0, `rgba(224, 190, 104, ${0.12 + pulse * 0.08})`],
+      [1, "rgba(224, 190, 104, 0)"],
+    ]
+  );
+  context.fillStyle = glow;
+  context.fillRect(baseX - 24, baseY - 30, 440, 270);
+
+  roundedRect(
+    baseX,
+    baseY,
+    assembly.width,
+    assembly.height,
+    14,
+    "#2f5b50",
+    "#9fc3a7",
+    2
+  );
+  roundedRect(
+    baseX + 12,
+    baseY + 12,
+    assembly.width - 24,
+    assembly.height - 24,
+    10,
+    "#17352f",
+    "#d2ad57",
+    2
+  );
+
+  context.fillStyle = "#d7b45a";
+  context.font = "bold 12px Georgia";
+  context.textAlign = "left";
+  context.fillText("IMPERIAL JADE ASSEMBLY", baseX + 24, baseY + 28);
+
+  for (let index = 0; index < assembly.strips.length; index += 1) {
+    const strip = assembly.strips[index];
+    const stripY = baseY + 58 + index * 44;
+    const selected = index === assembly.selectedStrip;
+    const nodeA = baseX + 52;
+    const nodeB = baseX + assembly.width - 52;
+    const controlY = stripY - strip.bend * 0.55;
+
+    context.strokeStyle = selected
+      ? "#f2d270"
+      : "rgba(216, 180, 90, 0.38)";
+    context.lineWidth = selected ? 3 : 2;
+    context.beginPath();
+    context.moveTo(nodeA, stripY);
+    context.quadraticCurveTo(
+      baseX + assembly.width / 2,
+      controlY,
+      nodeB,
+      stripY
+    );
+    context.stroke();
+
+    context.strokeStyle = strip.color;
+    context.lineWidth = selected ? 9 : 7;
+    context.beginPath();
+    context.moveTo(nodeA, stripY + 7);
+    context.quadraticCurveTo(
+      baseX + assembly.width / 2,
+      controlY + 7,
+      nodeB,
+      stripY + 7
+    );
+    context.stroke();
+
+    circle(nodeA, stripY, 10, "#163b36", "#d7b45a", 2);
+    circle(nodeB, stripY, 10, "#163b36", "#d7b45a", 2);
+
+    context.fillStyle = selected ? "#f2d270" : "#c8d2c3";
+    context.font = "bold 11px Georgia";
+    context.textAlign = "left";
+    context.fillText(
+      `${selected ? "> " : ""}${strip.name}`,
+      baseX + 24,
+      stripY + 4
+    );
+    context.textAlign = "right";
+    context.fillText(
+      `${Math.round(strip.temperature)} C / ${Math.round(strip.bend)} DEG`,
+      baseX + assembly.width - 24,
+      stripY + 4
+    );
+  }
+
+  context.fillStyle = "rgba(220, 230, 213, 0.76)";
+  context.font = "10px Georgia";
+  context.textAlign = "center";
+  context.fillText(
+    "X: SELECT STRIP   H / C: HEAT / COOL   Q / E: ADJUST ANGLE",
+    baseX + assembly.width / 2,
+    baseY + assembly.height - 18
+  );
+  context.restore();
+}
+
+function drawLevelTwoLatches() {
+  const panelX = 340;
+  const panelY = 470;
+  const panelWidth = 390;
+  const panelHeight = 125;
+
+  roundedRect(
+    panelX,
+    panelY,
+    panelWidth,
+    panelHeight,
+    10,
+    "rgba(10, 28, 29, 0.92)",
+    "#9bb69f",
+    2
+  );
+  context.fillStyle = "#d7b45a";
+  context.font = "bold 11px Georgia";
+  context.textAlign = "left";
+  context.fillText("REQUIRED CIRCUIT LATCHES", panelX + 14, panelY + 18);
+
+  for (let index = 0; index < levelTwoLatches.length; index += 1) {
+    const latch = levelTwoLatches[index];
+    const rowY = panelY + 38 + index * 20;
+    const isNext = index === levelTwo.nextLatchIndex;
+    const activeColor = latch.activated ? "#67d69b" : "#af6658";
+    const feedbackScale =
+      latch.activated && latch.feedback > 0
+        ? 1 + latch.feedback * 0.55
+        : 1;
+
+    context.save();
+    context.translate(panelX + 24, rowY);
+    context.scale(feedbackScale, feedbackScale);
+    circle(0, 0, 6, activeColor, "#d5c890", 1);
+    context.restore();
+
+    context.fillStyle = latch.activated
+      ? "#9be1b7"
+      : isNext
+        ? "#f2d270"
+        : "#c7c5b2";
+    context.font = "bold 10px Georgia";
+    context.fillText(latch.name, panelX + 38, rowY + 4);
+    context.fillStyle = "rgba(220, 230, 213, 0.72)";
+    context.font = "10px Georgia";
+    context.fillText(
+      `STRIP ${levelTwoAssembly.strips[latch.stripIndex].name}`,
+      panelX + 96,
+      rowY + 4
+    );
+    context.fillText(
+      `${latch.targetTemperature} C / ${latch.targetAngle} DEG`,
+      panelX + 166,
+      rowY + 4
+    );
+    context.fillStyle = latch.activated ? "#69d89d" : "#dc8474";
+    context.font = "bold 10px Georgia";
+    context.textAlign = "right";
+    context.fillText(
+      latch.activated ? "ACTIVE" : isNext ? "NEXT" : "LOCKED",
+      panelX + panelWidth - 12,
+      rowY + 4
+    );
+    context.textAlign = "left";
+  }
+}
+
 function drawWindSystem(time) {
   if (activeLevel !== 2) {
     return;
@@ -1850,6 +2056,7 @@ function resetGame() {
   levelOne.stage = 0;
   levelOne.nextLatchIndex = 0;
   resetCounterweightSystem();
+  resetLevelTwoAssembly();
   resetPlayer();
 }
 
@@ -1870,6 +2077,14 @@ function drawStartingMarker(time) {
 }
 
 function getActivePlatforms() {
+  if (activeLevel === 2) {
+    const activePlatforms = [...platforms, ...levelTwoPlatforms];
+    if (levelTwoAssembly.bridgeActive) {
+      activePlatforms.push(thermalBridge);
+    }
+    return activePlatforms;
+  }
+
   const activePlatforms = [...platforms, ...puzzleState.elevatedPlatforms];
   if (thermalBridge.active) {
     activePlatforms.push(thermalBridge);
@@ -2203,6 +2418,16 @@ function drawLevelTwoHud() {
   context.fillText("A / D  MOVE    W / SPACE  JUMP", GAME_WIDTH - 32, 48);
   context.fillText("1: LEVEL 1    2: LEVEL 2    R: RESET", GAME_WIDTH - 32, 72);
   context.fillText("WIND PUSHES TOKENS ONLY", GAME_WIDTH - 32, 96);
+  context.fillText(
+    `LATCHES ${levelTwo.nextLatchIndex}/${levelTwoLatches.length}`,
+    GAME_WIDTH - 32,
+    120
+  );
+  context.fillText(
+    "ACTIVATE ALL LATCHES BEFORE 3 IMPACTS",
+    GAME_WIDTH - 32,
+    144
+  );
 }
 
 function drawLevelComplete() {
@@ -2266,6 +2491,26 @@ function drawCounterweightFailure() {
   context.fillText("PRESS R TO RETRY LEVEL 2", 640, 424);
 }
 
+function drawLevelTwoComplete() {
+  if (!levelTwo.completed) {
+    return;
+  }
+
+  context.fillStyle = "rgba(3, 10, 13, 0.72)";
+  context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  roundedRect(350, 245, 580, 230, 18, "rgba(15, 32, 31, 0.96)", "#c9a95a", 2);
+  context.fillStyle = "#e2c470";
+  context.font = "bold 38px Georgia";
+  context.textAlign = "center";
+  context.fillText("IMPERIAL PRESSURE GARDEN COMPLETE", 640, 330);
+  context.fillStyle = "#c8d2c3";
+  context.font = "20px Georgia";
+  context.fillText("All required circuit latches are active.", 640, 377);
+  context.fillStyle = "#d5b35c";
+  context.font = "bold 18px Georgia";
+  context.fillText("PRESS R TO REPLAY LEVEL 2", 640, 424);
+}
+
 function render(time) {
   context.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   drawAtmosphere(time);
@@ -2278,6 +2523,8 @@ function render(time) {
     drawGateSwitch(time);
     drawGate();
   } else {
+    drawThermalBridge(levelTwoAssembly.bridgeActive);
+    drawLevelTwoPlatforms();
     drawCounterweightSystem(time);
   }
   drawGardenWall();
@@ -2287,6 +2534,9 @@ function render(time) {
   if (activeLevel === 1) {
     drawThermalMechanism(time);
     drawCircuitLatches();
+  } else {
+    drawLevelTwoAssembly(time);
+    drawLevelTwoLatches();
   }
   drawBambooCluster(155, 588, false);
   drawBambooCluster(1108, 588, true);
@@ -2300,6 +2550,7 @@ function render(time) {
   drawFailure();
   drawLevelComplete();
   drawCounterweightFailure();
+  drawLevelTwoComplete();
 
   context.fillStyle = "rgba(4, 13, 18, 0.18)";
   context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
@@ -2318,6 +2569,7 @@ function frame(time) {
   } else {
     updateCounterweightSystem(deltaTime);
     updateWindSystem(deltaTime);
+    updateLevelTwoAssembly(deltaTime);
   }
   updatePlayer(deltaTime);
   if (activeLevel === 1) {
