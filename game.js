@@ -2722,22 +2722,6 @@ function drawHud() {
     );
   }
 
-  function drawPauseOverlay() {
-    if (!interfaceState.paused) {
-      return;
-    }
-    context.fillStyle = "rgba(3, 10, 13, 0.72)";
-    context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-    roundedRect(430, 280, 420, 160, 18, "rgba(15, 32, 31, 0.96)", "#c9a95a", 2);
-    context.fillStyle = "#e2c470";
-    context.font = "bold 36px Georgia";
-    context.textAlign = "center";
-    context.fillText("GAME PAUSED", 640, 350);
-    context.fillStyle = "#c8d2c3";
-    context.font = "20px Georgia";
-    context.fillText("Press P or Resume to continue.", 640, 392);
-  }
-
   context.fillStyle = "rgba(220, 229, 213, 0.64)";
   context.font = "14px Georgia";
   context.textAlign = "right";
@@ -2786,6 +2770,22 @@ function drawHud() {
     45,
     175
   );
+}
+
+function drawPauseOverlay() {
+  if (!interfaceState.paused) {
+    return;
+  }
+  context.fillStyle = "rgba(3, 10, 13, 0.72)";
+  context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  roundedRect(430, 280, 420, 160, 18, "rgba(15, 32, 31, 0.96)", "#c9a95a", 2);
+  context.fillStyle = "#e2c470";
+  context.font = "bold 36px Georgia";
+  context.textAlign = "center";
+  context.fillText("GAME PAUSED", 640, 350);
+  context.fillStyle = "#c8d2c3";
+  context.font = "20px Georgia";
+  context.fillText("Press P or Resume to continue.", 640, 392);
 }
 
 function drawLevelTwoHud() {
