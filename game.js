@@ -2631,7 +2631,10 @@ function updatePlayer(deltaTime) {
   player.x = Math.max(0, Math.min(GAME_WIDTH - player.width, player.x));
   resolvePlayerPlatformSides(previousX);
 
-  const gate = puzzleState.gate;
+  const gate =
+    activeLevel === 1
+      ? puzzleState.gate
+      : levelTwo.exitGate;
   const verticalOverlap =
     player.y < gate.y + gate.height &&
     player.y + player.height > gate.y;
@@ -3416,29 +3419,26 @@ function frame(time) {
     window.requestAnimationFrame(frame);
     return;
   }
-  if (interfaceState.paused) {
-    render(time);
-    window.requestAnimationFrame(frame);
-    return;
+  const isGameplayState =
+    interfaceState.state === "playing" &&
+    !interfaceState.paused;
+
+  if (isGameplayState) {
+    if (activeLevel === 1) {
+      updateBimetallicAssembly(deltaTime);
+      updateCircuitLatches(deltaTime);
+      updatePuzzlePlatforms(deltaTime);
+      updatePlayer(deltaTime);
+      updateLevelOne();
+    } else {
+      updateWindSystem(deltaTime);
+      updateLevelTwoAssembly(deltaTime);
+      updatePlayer(deltaTime);
+      updateCounterweightSystem(deltaTime);
+      updateLevelTwoProgression(deltaTime);
+    }
   }
-  if (activeLevel === 1) {
-    updateBimetallicAssembly(deltaTime);
-    updateCircuitLatches(deltaTime);
-    updatePuzzlePlatforms(deltaTime);
-  } else {
-    updateWindSystem(deltaTime);
-    updateLevelTwoAssembly(deltaTime);
-    updatePlayer(deltaTime);
-    updateCounterweightSystem(deltaTime);
-    updateLevelTwoProgression(deltaTime);
-    render(time);
-    window.requestAnimationFrame(frame);
-    return;
-  }
-  updatePlayer(deltaTime);
-  if (activeLevel === 1) {
-    updateLevelOne();
-  }
+
   render(time);
   window.requestAnimationFrame(frame);
 }
