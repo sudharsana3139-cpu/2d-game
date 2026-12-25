@@ -47,6 +47,23 @@ const levelTwo = {
   failed: false,
   completed: false,
   nextLatchIndex: 0,
+  stage: 0,
+  timeRemaining: 25,
+  failureReason: "",
+  exitSwitchActive: false,
+  exitGate: {
+    x: 1170,
+    y: 390,
+    width: 28,
+    height: 96,
+    open: false,
+  },
+  exitSwitch: {
+    x: 1110,
+    y: 430,
+    width: 42,
+    height: 54,
+  },
 };
 
 const levelTwoAssembly = {
@@ -95,6 +112,7 @@ const levelTwoLatches = [
     targetAngle: -20,
     activated: false,
     feedback: 0,
+    requiredTokens: 0,
   },
   {
     name: "FORGE",
@@ -103,6 +121,7 @@ const levelTwoLatches = [
     targetAngle: 0,
     activated: false,
     feedback: 0,
+    requiredTokens: 1,
   },
   {
     name: "SUN",
@@ -111,6 +130,7 @@ const levelTwoLatches = [
     targetAngle: 20,
     activated: false,
     feedback: 0,
+    requiredTokens: 2,
   },
   {
     name: "CROWN",
@@ -119,6 +139,7 @@ const levelTwoLatches = [
     targetAngle: 35,
     activated: false,
     feedback: 0,
+    requiredTokens: 2,
   },
 ];
 
@@ -1006,6 +1027,11 @@ function resetLevelTwoAssembly() {
   levelTwo.failed = false;
   levelTwo.completed = false;
   levelTwo.nextLatchIndex = 0;
+  levelTwo.stage = 0;
+  levelTwo.timeRemaining = 25;
+  levelTwo.failureReason = "";
+  levelTwo.exitSwitchActive = false;
+  levelTwo.exitGate.open = false;
   levelTwoAssembly.selectedStrip = 0;
   levelTwoAssembly.bridgeActive = false;
   const temperatures = [18, 20, 22];
@@ -1069,6 +1095,8 @@ function updateLevelTwoAssembly(deltaTime) {
     levelTwoLatches[levelTwo.nextLatchIndex];
   if (
     currentLatch &&
+    windTokens.filter((token) => token.collected).length >=
+      currentLatch.requiredTokens &&
     levelTwoAssembly.selectedStrip === currentLatch.stripIndex &&
     Math.abs(
       selectedStrip.temperature - currentLatch.targetTemperature
@@ -1079,6 +1107,7 @@ function updateLevelTwoAssembly(deltaTime) {
     currentLatch.activated = true;
     currentLatch.feedback = 1;
     levelTwo.nextLatchIndex += 1;
+    levelTwo.timeRemaining = 25;
     playLatchTone("activated");
   }
 
@@ -1087,8 +1116,31 @@ function updateLevelTwoAssembly(deltaTime) {
   }
 
   levelTwoAssembly.bridgeActive = levelTwo.nextLatchIndex >= 1;
-  levelTwo.completed =
-    levelTwo.nextLatchIndex >= levelTwoLatches.length;
+}
+
+function updateLevelTwoProgression(deltaTime) {
+  if (levelTwo.failed || levelTwo.completed) {
+    return;
+  }
+
+  if (levelTwo.nextLatchIndex < levelTwoLatches.length) {
+    levelTwo.stage = levelTwo.nextLatchIndex;
+  } else if (!levelTwo.exitSwitchActive) {
+    levelTwo.stage = 4;
+  } else if (player.x < levelTwo.exitGate.x + levelTwo.exitGate.width) {
+    levelTwo.stage = 5;
+  } else {
+    levelTwo.stage = 6;
+    levelTwo.completed = true;
+  }
+
+  levelTwo.timeRemaining -= deltaTime;
+  if (levelTwo.timeRemaining <= 0) {
+    levelTwo.timeRemaining = 0;
+    levelTwo.failed = true;
+    levelTwo.failureReason =
+      "The decision window expired.";
+  }
 }
 
 function cycleLevelTwoStrip() {
@@ -1154,6 +1206,8 @@ function updateCounterweightSystem(deltaTime) {
         counterweightSystem.failureLimit
       ) {
         levelTwo.failed = true;
+        levelTwo.failureReason =
+          "The counterweight system reached its failure limit.";
         player.velocityX = 0;
         player.velocityY = 0;
       }
@@ -1856,6 +1910,48 @@ function drawLevelTwoLatches() {
     );
     context.textAlign = "left";
   }
+
+  function drawLevelTwoExit() {
+    const exitSwitch = levelTwo.exitSwitch;
+    const exitGate = levelTwo.exitGate;
+    const isReady =
+      levelTwo.nextLatchIndex >= levelTwoLatches.length;
+    const activeColor =
+      levelTwo.exitSwitchActive ? "#67d69b" : "#9e674b";
+
+    context.save();
+    context.translate(exitSwitch.x, exitSwitch.y);
+    roundedRect(0, 0, 42, 54, 8, "#17352f", "#d2ad57", 2);
+    circle(21, 27, 11, activeColor, "#d8c17a", 2);
+    context.fillStyle = levelTwo.exitSwitchActive
+      ? "#d7f1c8"
+      : "#e0a078";
+    context.fillRect(17, 17, 8, 20);
+    context.fillStyle = "#d7b45a";
+    context.font = "bold 9px Georgia";
+    context.textAlign = "center";
+    context.fillText(isReady ? "EXIT" : "LOCKED", 21, 68);
+    context.restore();
+
+    if (exitGate.open) {
+      context.fillStyle = "rgba(224, 195, 104, 0.42)";
+      context.fillRect(exitGate.x, exitGate.y + exitGate.height - 5, exitGate.width, 5);
+      context.fillStyle = "#69d69b";
+      context.fillRect(exitGate.x, exitGate.y + exitGate.height - 8, exitGate.width, 3);
+    } else {
+      context.fillStyle = "#1d3b37";
+      context.fillRect(exitGate.x, exitGate.y, exitGate.width, exitGate.height);
+      context.strokeStyle = "#d7b45a";
+      context.lineWidth = 3;
+      for (let x = exitGate.x + 5; x < exitGate.x + exitGate.width; x += 8) {
+        line(x, exitGate.y + 4, x, exitGate.y + exitGate.height - 4);
+      }
+    }
+    context.fillStyle = "#d7b45a";
+    context.font = "bold 10px Georgia";
+    context.textAlign = "center";
+    context.fillText("FINAL EXIT", exitGate.x + exitGate.width / 2, exitGate.y - 14);
+  }
 }
 
 function drawWindSystem(time) {
@@ -1994,7 +2090,10 @@ function drawGateSwitch(time) {
 }
 
 function drawGate() {
-  const gate = puzzleState.gate;
+  const gate =
+    activeLevel === 1
+      ? puzzleState.gate
+      : levelTwo.exitGate;
   if (gate.open) {
     context.fillStyle = "rgba(224, 195, 104, 0.42)";
     context.fillRect(gate.x, gate.y + gate.height - 5, gate.width, 5);
@@ -2156,7 +2255,7 @@ function updatePlayer(deltaTime) {
   const verticalOverlap =
     player.y < gate.y + gate.height &&
     player.y + player.height > gate.y;
-  if (activeLevel === 1 && !gate.open && verticalOverlap) {
+  if (!gate.open && verticalOverlap) {
     const previousRight = previousX + player.width;
     const currentRight = player.x + player.width;
     const previousLeft = previousX;
@@ -2428,6 +2527,25 @@ function drawLevelTwoHud() {
     GAME_WIDTH - 32,
     144
   );
+  context.fillText(
+    `DECISION WINDOW ${Math.ceil(levelTwo.timeRemaining)} S`,
+    GAME_WIDTH - 32,
+    168
+  );
+
+  const stageInstructions = [
+    "ROOT: Activate Jade strip.",
+    "FORGE: Collect 1 token, activate Ember.",
+    "SUN: Collect 2 tokens, activate Sun.",
+    "CROWN: Activate Jade again.",
+    "FINAL: Activate the exit mechanism.",
+    "EXIT: Cross the final garden gate.",
+    "LEVEL COMPLETE",
+  ];
+  context.fillStyle = "#d7b45a";
+  context.font = "bold 12px Georgia";
+  context.textAlign = "left";
+  context.fillText(stageInstructions[levelTwo.stage], 45, 188);
 }
 
 function drawLevelComplete() {
@@ -2482,10 +2600,10 @@ function drawCounterweightFailure() {
   context.fillStyle = "#e2c470";
   context.font = "bold 38px Georgia";
   context.textAlign = "center";
-  context.fillText("COUNTERWEIGHT SYSTEM FAILED", 640, 330);
+  context.fillText("IMPERIAL PRESSURE GARDEN FAILED", 640, 330);
   context.fillStyle = "#c8d2c3";
   context.font = "20px Georgia";
-  context.fillText("The stone has reached its failure limit.", 640, 377);
+  context.fillText(levelTwo.failureReason, 640, 377);
   context.fillStyle = "#d5b35c";
   context.font = "bold 18px Georgia";
   context.fillText("PRESS R TO RETRY LEVEL 2", 640, 424);
@@ -2525,6 +2643,7 @@ function render(time) {
   } else {
     drawThermalBridge(levelTwoAssembly.bridgeActive);
     drawLevelTwoPlatforms();
+    drawLevelTwoExit();
     drawCounterweightSystem(time);
   }
   drawGardenWall();
@@ -2570,6 +2689,7 @@ function frame(time) {
     updateCounterweightSystem(deltaTime);
     updateWindSystem(deltaTime);
     updateLevelTwoAssembly(deltaTime);
+    updateLevelTwoProgression(deltaTime);
   }
   updatePlayer(deltaTime);
   if (activeLevel === 1) {
@@ -2708,10 +2828,39 @@ function isPointerOnGateSwitch(event) {
 }
 
 function toggleGateSwitch() {
+  if (activeLevel === 2) {
+    if (
+      levelTwo.nextLatchIndex >= levelTwoLatches.length &&
+      player.x > levelTwo.exitSwitch.x - 90 &&
+      player.x < levelTwo.exitSwitch.x + 120
+    ) {
+      levelTwo.exitSwitchActive = !levelTwo.exitSwitchActive;
+      levelTwo.exitGate.open = levelTwo.exitSwitchActive;
+      playLatchTone("activated");
+    } else {
+      playLatchTone("locked");
+    }
+    return;
+  }
+
   const sunLatch = circuitLatches[2];
   if (!sunLatch.activated) {
     playLatchTone("locked");
     return;
+  }
+
+  function isPointerOnLevelTwoExit(event) {
+    if (activeLevel !== 2) {
+      return false;
+    }
+    const point = getCanvasPoint(event);
+    const exitSwitch = levelTwo.exitSwitch;
+    return (
+      point.x >= exitSwitch.x &&
+      point.x <= exitSwitch.x + exitSwitch.width &&
+      point.y >= exitSwitch.y &&
+      point.y <= exitSwitch.y + exitSwitch.height
+    );
   }
   puzzleState.gateSwitch.active = !puzzleState.gateSwitch.active;
   playLatchTone("activated");
@@ -2721,6 +2870,7 @@ canvas.addEventListener("pointermove", (event) => {
   canvas.style.cursor =
     isPointerOnThermalMechanism(event) ||
     isPointerOnGateSwitch(event) ||
+    isPointerOnLevelTwoExit(event) ||
     (activeLevel === 2 && isPointerOnLevelTwoAssembly(event))
     ? "pointer"
     : "default";
@@ -2753,7 +2903,9 @@ canvas.addEventListener("wheel", (event) => {
 canvas.addEventListener("pointerdown", (event) => {
   canvas.setPointerCapture(event.pointerId);
   if (event.pointerType === "mouse") {
-    if (
+    if (isPointerOnLevelTwoExit(event)) {
+      toggleGateSwitch();
+    } else if (
       activeLevel === 2 &&
       isPointerOnLevelTwoAssembly(event)
     ) {
