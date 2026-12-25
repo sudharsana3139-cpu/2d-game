@@ -63,6 +63,7 @@ const windTokens = [
     width: 18,
     height: 18,
     velocityX: 0,
+    velocityY: 0,
     collected: false,
   },
   {
@@ -71,7 +72,25 @@ const windTokens = [
     width: 18,
     height: 18,
     velocityX: 0,
+    velocityY: 0,
     collected: false,
+  },
+];
+
+const windLedges = [
+  {
+    x: 760,
+    y: 390,
+    width: 90,
+    guardX: 846,
+    guarded: true,
+  },
+  {
+    x: 965,
+    y: 340,
+    width: 90,
+    guardX: 1055,
+    guarded: false,
   },
 ];
 
@@ -891,10 +910,12 @@ function resetCounterweightSystem() {
   windTokens[0].x = 760;
   windTokens[0].y = 360;
   windTokens[0].velocityX = 0;
+  windTokens[0].velocityY = 0;
   windTokens[0].collected = false;
   windTokens[1].x = 965;
   windTokens[1].y = 340;
   windTokens[1].velocityX = 0;
+  windTokens[1].velocityY = 0;
   windTokens[1].collected = false;
 }
 
@@ -944,7 +965,8 @@ function updateCounterweightSystem(deltaTime) {
       }
     }
 
-    for (const token of windTokens) {
+    for (let index = 0; index < windTokens.length; index += 1) {
+      const token = windTokens[index];
       if (token.collected) {
         continue;
       }
@@ -954,6 +976,32 @@ function updateCounterweightSystem(deltaTime) {
       token.velocityX *= Math.pow(0.985, deltaTime * 60);
       token.x += token.velocityX * deltaTime;
       token.x = Math.max(680, Math.min(1190, token.x));
+
+      const ledge = windLedges[index];
+      const previousBottom = token.y + token.height;
+      token.velocityY += 540 * deltaTime;
+      token.y += token.velocityY * deltaTime;
+      const currentBottom = token.y + token.height;
+      const horizontalOverlap =
+        token.x + token.width > ledge.x &&
+        token.x < ledge.x + ledge.width;
+      if (
+        horizontalOverlap &&
+        token.velocityY >= 0 &&
+        previousBottom <= ledge.y + 5 &&
+        currentBottom >= ledge.y
+      ) {
+        token.y = ledge.y - token.height;
+        token.velocityY = 0;
+      }
+
+      if (ledge.guarded && token.x + token.width > ledge.guardX) {
+        token.x = ledge.guardX - token.width;
+        token.velocityX *= -0.25;
+      }
+      if (!ledge.guarded && token.x > ledge.x + ledge.width) {
+        token.y += 4;
+      }
 
       const playerOverlap =
         player.x + player.width > token.x &&
@@ -1511,6 +1559,26 @@ function drawWindSystem(time) {
     context.fill();
     context.stroke();
     context.restore();
+  }
+
+  for (const ledge of windLedges) {
+    context.fillStyle = "#31594f";
+    context.fillRect(ledge.x, ledge.y, ledge.width, 16);
+    context.fillStyle = "#d7b45a";
+    context.fillRect(ledge.x, ledge.y, ledge.width, 3);
+    context.fillStyle = ledge.guarded ? "#69d69b" : "#dc846f";
+    context.font = "bold 9px Georgia";
+    context.textAlign = "center";
+    context.fillText(
+      ledge.guarded ? "GUARD" : "UNGUARD",
+      ledge.x + ledge.width / 2,
+      ledge.y - 8
+    );
+    if (ledge.guarded) {
+      context.fillStyle = "#d7b45a";
+      context.fillRect(ledge.guardX - 4, ledge.y - 38, 8, 38);
+      context.fillRect(ledge.guardX - 10, ledge.y - 38, 20, 6);
+    }
   }
 }
 
