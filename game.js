@@ -27,10 +27,21 @@ const thermalBridge = {
 };
 
 const thermalMechanism = {
-  x: 508,
-  y: 432,
-  width: 42,
-  height: 54,
+  x: 470,
+  y: 418,
+  width: 310,
+  height: 90,
+};
+
+const bimetallicAssembly = {
+  nodeA: { x: 532, y: 455 },
+  nodeB: { x: 718, y: 455 },
+  temperatureA: 18,
+  temperatureB: 82,
+  heated: true,
+  angleOffset: 0,
+  bend: 0,
+  targetBend: 0,
 };
 
 const input = {
@@ -559,30 +570,97 @@ function drawPit() {
   line(558, 674, 682, 674);
 }
 
+function updateBimetallicAssembly(deltaTime) {
+  const temperatureDifference =
+    bimetallicAssembly.temperatureA -
+    bimetallicAssembly.temperatureB;
+  bimetallicAssembly.targetBend =
+    temperatureDifference * 0.82 +
+    bimetallicAssembly.angleOffset;
+  bimetallicAssembly.bend +=
+    (bimetallicAssembly.targetBend - bimetallicAssembly.bend) *
+    Math.min(1, deltaTime * 5);
+  thermalBridge.active = bimetallicAssembly.bend > 18;
+}
+
 function drawThermalMechanism(time) {
   const pulse = 0.5 + Math.sin(time * 0.004) * 0.5;
+  const bend = bimetallicAssembly.bend;
+  const nodeA = bimetallicAssembly.nodeA;
+  const nodeB = bimetallicAssembly.nodeB;
   context.save();
-  context.translate(thermalMechanism.x, thermalMechanism.y);
 
-  const glow = createRadialGradient(21, 25, 3, 21, 25, 46, [
-    [0, `rgba(235, 191, 90, ${0.24 + pulse * 0.14})`],
+  const glow = createRadialGradient(625, 455, 4, 625, 455, 160, [
+    [0, `rgba(235, 191, 90, ${0.12 + pulse * 0.08})`],
     [1, "rgba(235, 191, 90, 0)"],
   ]);
   context.fillStyle = glow;
-  context.fillRect(-25, -21, 92, 92);
+  context.fillRect(460, 380, 330, 150);
 
-  roundedRect(0, 0, 42, 54, 8, "#173b36", "#d3ad56", 2);
-  roundedRect(8, 10, 26, 34, 5, "#0a1d20", "#7e9b83", 1);
-  context.strokeStyle = thermalBridge.active ? "#f2d271" : "#9b7137";
-  context.lineWidth = 3;
+  roundedRect(470, 418, 310, 90, 12, "#2f5b50", "#9fc3a7", 2);
+  roundedRect(482, 429, 286, 68, 8, "#17352f", "#d2ad57", 2);
+  context.fillStyle = "rgba(180, 215, 187, 0.12)";
+  context.fillRect(494, 439, 262, 48);
+
+  context.strokeStyle = "#d8b65d";
+  context.lineWidth = 2;
   context.beginPath();
-  context.moveTo(13, 38);
-  context.lineTo(13, 18);
-  context.lineTo(21, 12);
-  context.lineTo(29, 18);
-  context.lineTo(29, 38);
+  context.moveTo(494, 444);
+  context.lineTo(756, 444);
+  context.moveTo(494, 482);
+  context.lineTo(756, 482);
   context.stroke();
-  circle(21, 25, 5, thermalBridge.active ? "#f2d271" : "#7b5631");
+
+  const controlY = 455 - bend * 0.58;
+  const stripOffset = 8;
+  context.lineCap = "round";
+  context.lineWidth = 8;
+  context.strokeStyle = "#c88445";
+  context.beginPath();
+  context.moveTo(nodeA.x, nodeA.y - stripOffset);
+  context.quadraticCurveTo(625, controlY - stripOffset, nodeB.x, nodeB.y - stripOffset);
+  context.stroke();
+  context.lineWidth = 6;
+  context.strokeStyle = "#73b891";
+  context.beginPath();
+  context.moveTo(nodeA.x, nodeA.y + stripOffset);
+  context.quadraticCurveTo(625, controlY + stripOffset, nodeB.x, nodeB.y + stripOffset);
+  context.stroke();
+
+  context.lineWidth = 2;
+  context.strokeStyle = "rgba(247, 222, 137, 0.72)";
+  context.beginPath();
+  context.moveTo(nodeA.x, nodeA.y - stripOffset);
+  context.quadraticCurveTo(625, controlY - stripOffset, nodeB.x, nodeB.y - stripOffset);
+  context.stroke();
+
+  for (const node of [nodeA, nodeB]) {
+    circle(node.x, node.y, 13, "#163b36", "#d7b45a", 3);
+    circle(node.x, node.y, 5, "#e5c66c");
+  }
+
+  context.fillStyle = "#d7b45a";
+  context.font = "bold 11px Georgia";
+  context.textAlign = "center";
+  context.fillText(`${Math.round(bimetallicAssembly.temperatureA)} C`, nodeA.x, 433);
+  context.fillText(`${Math.round(bimetallicAssembly.temperatureB)} C`, nodeB.x, 433);
+
+  context.fillStyle = "rgba(220, 230, 213, 0.82)";
+  context.font = "11px Georgia";
+  context.fillText(
+    `BEND ${Math.round(bimetallicAssembly.bend)} DEG`,
+    625,
+    501
+  );
+
+  const feedback = Math.abs(bimetallicAssembly.bend);
+  context.strokeStyle = `rgba(244, 204, 102, ${0.25 + Math.min(0.55, feedback / 90)})`;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(625, 475);
+  context.lineTo(625, 475 - bend * 0.55);
+  context.stroke();
+  circle(625, 475 - bend * 0.55, 3, "#f2d270");
   context.restore();
 }
 
@@ -625,6 +703,12 @@ function resetPlayer() {
 function resetGame() {
   player.health = 3;
   thermalBridge.active = false;
+  bimetallicAssembly.heated = true;
+  bimetallicAssembly.temperatureA = 18;
+  bimetallicAssembly.temperatureB = 82;
+  bimetallicAssembly.angleOffset = 0;
+  bimetallicAssembly.bend = 0;
+  bimetallicAssembly.targetBend = 0;
   resetPlayer();
 }
 
@@ -854,6 +938,7 @@ function drawHud() {
   context.fillStyle = "rgba(220, 229, 213, 0.64)";
   context.font = "14px Georgia";
   context.fillText("MOUSE: ACTIVATE THERMAL BRIDGE", GAME_WIDTH - 32, 72);
+  context.fillText("Q / E OR WHEEL: ADJUST STRIP ANGLE", GAME_WIDTH - 32, 96);
 }
 
 function drawFailure() {
@@ -908,6 +993,7 @@ function frame(time) {
       ? 0
       : Math.min((time - previousFrameTime) / 1000, 0.033);
   previousFrameTime = time;
+  updateBimetallicAssembly(deltaTime);
   updatePlayer(deltaTime);
   render(time);
   window.requestAnimationFrame(frame);
@@ -933,6 +1019,14 @@ window.addEventListener("keydown", (event) => {
   }
   if (key === "r") {
     resetGame();
+  }
+  if (key === "q") {
+    bimetallicAssembly.angleOffset =
+      Math.max(-35, bimetallicAssembly.angleOffset - 5);
+  }
+  if (key === "e") {
+    bimetallicAssembly.angleOffset =
+      Math.min(35, bimetallicAssembly.angleOffset + 5);
   }
   if (key === "enter" && player.failed) {
     resetGame();
@@ -973,11 +1067,30 @@ canvas.addEventListener("pointermove", (event) => {
     : "default";
 });
 
+canvas.addEventListener("wheel", (event) => {
+  if (!isPointerOnThermalMechanism(event)) {
+    return;
+  }
+  event.preventDefault();
+  bimetallicAssembly.angleOffset = Math.max(
+    -35,
+    Math.min(
+      35,
+      bimetallicAssembly.angleOffset -
+        Math.sign(event.deltaY) * 3
+    )
+  );
+}, { passive: false });
+
 canvas.addEventListener("pointerdown", (event) => {
   canvas.setPointerCapture(event.pointerId);
   if (event.pointerType === "mouse") {
     if (isPointerOnThermalMechanism(event)) {
-      thermalBridge.active = !thermalBridge.active;
+      bimetallicAssembly.heated = !bimetallicAssembly.heated;
+      bimetallicAssembly.temperatureA =
+        bimetallicAssembly.heated ? 18 : 82;
+      bimetallicAssembly.temperatureB =
+        bimetallicAssembly.heated ? 82 : 18;
     }
     return;
   }
