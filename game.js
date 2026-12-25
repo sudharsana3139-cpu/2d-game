@@ -383,21 +383,21 @@ function rectanglesOverlap(a, b) {
   );
 }
 
+function pointInRect(point, rect) {
+  return (
+    point.x >= rect.x &&
+    point.x <= rect.x + rect.width &&
+    point.y >= rect.y &&
+    point.y <= rect.y + rect.height
+  );
+}
+
 function getPlayerRect() {
   return {
     x: player.x,
     y: player.y,
     width: player.width,
     height: player.height,
-  };
-}
-
-function getRectFromPoint(point, width, height) {
-  return {
-    x: point.x,
-    y: point.y,
-    width,
-    height,
   };
 }
 
@@ -2235,6 +2235,25 @@ function getActivePlatforms() {
     return activePlatforms;
   }
 
+  function resolvePlayerPlatformSides(previousX) {
+    const playerRect = getPlayerRect();
+    for (const platform of getActivePlatforms()) {
+      if (!rectanglesOverlap(playerRect, platform)) {
+        continue;
+      }
+
+      const previousRight = previousX + player.width;
+      const previousLeft = previousX;
+      if (previousRight <= platform.x + 6) {
+        player.x = platform.x - player.width;
+        player.velocityX = 0;
+      } else if (previousLeft >= platform.x + platform.width - 6) {
+        player.x = platform.x + platform.width;
+        player.velocityX = 0;
+      }
+    }
+  }
+
   const activePlatforms = [...platforms, ...puzzleState.elevatedPlatforms];
   if (thermalBridge.active) {
     activePlatforms.push(thermalBridge);
@@ -2301,6 +2320,7 @@ function updatePlayer(deltaTime) {
   const previousBottom = player.y + player.height;
   player.x += player.velocityX * deltaTime;
   player.x = Math.max(0, Math.min(GAME_WIDTH - player.width, player.x));
+  resolvePlayerPlatformSides(previousX);
 
   const gate = puzzleState.gate;
   const verticalOverlap =
@@ -2844,6 +2864,22 @@ function isPointerOnThermalMechanism(event) {
   if (activeLevel !== 1) {
     return false;
   }
+
+  function isPointerOnThermalNode(event) {
+    if (activeLevel !== 1) {
+      return false;
+    }
+    const point = getCanvasPoint(event);
+    const nodes = [
+      bimetallicAssembly.nodeA,
+      bimetallicAssembly.nodeB,
+    ];
+    return nodes.some((node) => {
+      return (
+        Math.hypot(point.x - node.x, point.y - node.y) <= 16
+      );
+    });
+  }
   const point = getCanvasPoint(event);
   return (
     point.x >= thermalMechanism.x &&
@@ -2864,9 +2900,51 @@ function isPointerOnLevelTwoAssembly(event) {
   );
 }
 
+function getLevelTwoStripHit(event) {
+  if (activeLevel !== 2) {
+    return null;
+  }
+  const point = getCanvasPoint(event);
+  const assembly = levelTwoAssembly;
+  for (let index = 0; index < assembly.strips.length; index += 1) {
+    const stripY = assembly.y + 58 + index * 44;
+    const nodeA = assembly.x + 52;
+    const nodeB = assembly.x + assembly.width - 52;
+    const nearNode =
+      Math.hypot(point.x - nodeA, point.y - stripY) <= 16 ||
+      Math.hypot(point.x - nodeB, point.y - stripY) <= 16;
+    const onStrip =
+      point.x >= nodeA - 10 &&
+      point.x <= nodeB + 10 &&
+      Math.abs(point.y - stripY) <= 18;
+    if (nearNode || onStrip) {
+      return index;
+    }
+  }
+  return null;
+}
+
 function isPointerOnGateSwitch(event) {
   if (activeLevel !== 1) {
     return false;
+  }
+
+  function isPointerOnCircuitLatch(event) {
+    const point = getCanvasPoint(event);
+    const panel =
+      activeLevel === 1
+        ? { x: 470, y: 516, width: 310, height: 92 }
+        : { x: 340, y: 470, width: 390, height: 125 };
+    return pointInRect(point, panel);
+  }
+
+  function isPointerOnLevelTwoExit(event) {
+    if (activeLevel !== 2) {
+      return false;
+    }
+    const point = getCanvasPoint(event);
+    const exitSwitch = levelTwo.exitSwitch;
+    return pointInRect(point, exitSwitch);
   }
   const point = getCanvasPoint(event);
   const gateSwitch = puzzleState.gateSwitch;
@@ -2900,19 +2978,6 @@ function toggleGateSwitch() {
     return;
   }
 
-  function isPointerOnLevelTwoExit(event) {
-    if (activeLevel !== 2) {
-      return false;
-    }
-    const point = getCanvasPoint(event);
-    const exitSwitch = levelTwo.exitSwitch;
-    return (
-      point.x >= exitSwitch.x &&
-      point.x <= exitSwitch.x + exitSwitch.width &&
-      point.y >= exitSwitch.y &&
-      point.y <= exitSwitch.y + exitSwitch.height
-    );
-  }
   puzzleState.gateSwitch.active = !puzzleState.gateSwitch.active;
   playLatchTone("activated");
 }
@@ -2921,6 +2986,8 @@ canvas.addEventListener("pointermove", (event) => {
   canvas.style.cursor =
     isPointerOnThermalMechanism(event) ||
     isPointerOnGateSwitch(event) ||
+    isPointerOnThermalNode(event) ||
+    isPointerOnCircuitLatch(event) ||
     isPointerOnLevelTwoExit(event) ||
     (activeLevel === 2 && isPointerOnLevelTwoAssembly(event))
     ? "pointer"
@@ -2954,13 +3021,21 @@ canvas.addEventListener("wheel", (event) => {
 canvas.addEventListener("pointerdown", (event) => {
   canvas.setPointerCapture(event.pointerId);
   if (event.pointerType === "mouse") {
-    if (isPointerOnLevelTwoExit(event)) {
+    if (isPointerOnCircuitLatch(event)) {
+      attemptLatchActivation();
+    } else if (isPointerOnLevelTwoExit(event)) {
       toggleGateSwitch();
     } else if (
       activeLevel === 2 &&
       isPointerOnLevelTwoAssembly(event)
     ) {
-      cycleLevelTwoStrip();
+      const hitStrip = getLevelTwoStripHit(event);
+      if (hitStrip !== null) {
+        levelTwoAssembly.selectedStrip = hitStrip;
+        playLatchTone("activated");
+      } else {
+        cycleLevelTwoStrip();
+      }
     } else if (isPointerOnGateSwitch(event)) {
       toggleGateSwitch();
     } else if (isPointerOnThermalMechanism(event)) {
