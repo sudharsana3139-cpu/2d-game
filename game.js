@@ -66,6 +66,12 @@ const levelTwo = {
   },
 };
 
+const interfaceState = {
+  paused: false,
+  pauseButton: { x: 1078, y: 26, width: 76, height: 38 },
+  restartButton: { x: 1164, y: 26, width: 86, height: 38 },
+};
+
 const levelTwoAssembly = {
   x: 340,
   y: 240,
@@ -2514,6 +2520,144 @@ function drawHud() {
   if (activeLevel === 2) {
     drawLevelTwoHud();
     return;
+  }
+
+  function drawInterfaceButton(rect, label, accentColor) {
+    roundedRect(
+      rect.x,
+      rect.y,
+      rect.width,
+      rect.height,
+      8,
+      "rgba(8, 20, 24, 0.88)",
+      accentColor,
+      2
+    );
+    context.fillStyle = accentColor;
+    context.font = "bold 11px Georgia";
+    context.textAlign = "center";
+    context.fillText(label, rect.x + rect.width / 2, rect.y + 24);
+  }
+
+  function drawGameTitle() {
+    roundedRect(260, 26, 340, 50, 10, "rgba(8, 20, 24, 0.82)", "#738d7d", 1);
+    context.fillStyle = "#d8c07c";
+    context.font = "bold 17px Georgia";
+    context.textAlign = "left";
+    context.fillText("IMPERIAL JADE TERRACE", 280, 48);
+    context.fillStyle = "rgba(220, 229, 213, 0.72)";
+    context.font = "11px Georgia";
+    context.fillText(
+      activeLevel === 1
+        ? "LEVEL 1 · BEGINNER GARDEN"
+        : "LEVEL 2 · IMPERIAL PRESSURE GARDEN",
+      280,
+      66
+    );
+  }
+
+  function drawMeter(x, y, width, label, value, maxValue, color) {
+    context.fillStyle = "#d8c07c";
+    context.font = "bold 10px Georgia";
+    context.textAlign = "left";
+    context.fillText(label, x, y);
+    roundedRect(x, y + 6, width, 10, 5, "#263d3a", "#738d7d", 1);
+    const ratio = Math.max(0, Math.min(1, value / maxValue));
+    context.fillStyle = color;
+    context.fillRect(x + 2, y + 8, (width - 4) * ratio, 6);
+    context.fillStyle = "rgba(220, 229, 213, 0.78)";
+    context.font = "10px Georgia";
+    context.textAlign = "right";
+    context.fillText(`${Math.round(value)} / ${maxValue}`, x + width, y);
+  }
+
+  function drawPolishedHud() {
+    drawGameTitle();
+    drawInterfaceButton(
+      interfaceState.pauseButton,
+      interfaceState.paused ? "RESUME" : "PAUSE",
+      "#d7b45a"
+    );
+    drawInterfaceButton(
+      interfaceState.restartButton,
+      "RESTART",
+      "#78b891"
+    );
+
+    const panelX = 28;
+    const panelY = 96;
+    const panelWidth = 260;
+    const panelHeight = 118;
+    roundedRect(
+      panelX,
+      panelY,
+      panelWidth,
+      panelHeight,
+      10,
+      "rgba(8, 20, 24, 0.82)",
+      "#738d7d",
+      1
+    );
+    context.fillStyle = "#d8c07c";
+    context.font = "bold 13px Georgia";
+    context.textAlign = "left";
+    context.fillText("THERMAL STATUS", panelX + 18, panelY + 22);
+
+    if (activeLevel === 1) {
+      drawMeter(
+        panelX + 18,
+        panelY + 38,
+        224,
+        "TEMPERATURE",
+        bimetallicAssembly.temperatureA,
+        MAX_TEMPERATURE,
+        "#d5a64e"
+      );
+      drawMeter(
+        panelX + 18,
+        panelY + 68,
+        224,
+        "STRIP ANGLE",
+        Math.abs(bimetallicAssembly.bend),
+        MAX_BEND_ANGLE,
+        "#70b891"
+      );
+      context.fillStyle = "#d7b45a";
+      context.font = "bold 10px Georgia";
+      context.fillText(
+        `LATCHES ${circuitLatches.filter((latch) => latch.activated).length}/3`,
+        panelX + 18,
+        panelY + 104
+      );
+    } else {
+      const selectedStrip =
+        levelTwoAssembly.strips[levelTwoAssembly.selectedStrip];
+      drawMeter(
+        panelX + 18,
+        panelY + 38,
+        224,
+        `${selectedStrip.name} TEMPERATURE`,
+        selectedStrip.temperature,
+        MAX_TEMPERATURE,
+        "#d5a64e"
+      );
+      drawMeter(
+        panelX + 18,
+        panelY + 68,
+        224,
+        "STRIP ANGLE",
+        Math.abs(selectedStrip.bend),
+        MAX_BEND_ANGLE,
+        "#70b891"
+      );
+      context.fillStyle = "#d7b45a";
+      context.font = "bold 10px Georgia";
+      context.fillText(
+        `LATCHES ${levelTwo.nextLatchIndex}/${levelTwoLatches.length}`,
+        panelX + 18,
+        panelY + 104
+      );
+    }
   }
 
   roundedRect(28, 26, 205, 58, 10, "rgba(8, 20, 24, 0.78)", "#738d7d", 1);
