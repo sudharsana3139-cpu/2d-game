@@ -2814,46 +2814,6 @@ function drawHud() {
     return;
   }
 
-  function drawInterfaceButton(rect, label, accentColor) {
-    roundedRect(
-      rect.x,
-      rect.y,
-      rect.width,
-      rect.height,
-      8,
-      "rgba(8, 20, 24, 0.88)",
-      accentColor,
-      2
-    );
-    context.fillStyle = accentColor;
-    context.font = "bold 11px Georgia";
-    context.textAlign = "center";
-    context.fillText(label, rect.x + rect.width / 2 + 10, rect.y + 24);
-
-    context.fillStyle = accentColor;
-    if (label === "PAUSE") {
-      context.fillRect(rect.x + 13, rect.y + 12, 4, 14);
-      context.fillRect(rect.x + 20, rect.y + 12, 4, 14);
-    } else if (label === "RESUME") {
-      context.beginPath();
-      context.moveTo(rect.x + 13, rect.y + 11);
-      context.lineTo(rect.x + 13, rect.y + 27);
-      context.lineTo(rect.x + 27, rect.y + 19);
-      context.closePath();
-      context.fill();
-    } else if (label === "RESTART") {
-      context.strokeStyle = accentColor;
-      context.lineWidth = 2;
-      context.beginPath();
-      context.arc(rect.x + 20, rect.y + 19, 8, 0.45, Math.PI * 1.65);
-      context.stroke();
-      context.beginPath();
-      context.moveTo(rect.x + 13, rect.y + 11);
-      context.lineTo(rect.x + 13, rect.y + 18);
-      context.lineTo(rect.x + 20, rect.y + 18);
-      context.stroke();
-    }
-  }
   drawPolishedHud();
   return;
 
@@ -3089,6 +3049,47 @@ function drawHud() {
     45,
     175
   );
+}
+
+function drawInterfaceButton(rect, label, accentColor) {
+  roundedRect(
+    rect.x,
+    rect.y,
+    rect.width,
+    rect.height,
+    8,
+    "rgba(8, 20, 24, 0.88)",
+    accentColor,
+    2
+  );
+  context.fillStyle = accentColor;
+  context.font = "bold 11px Georgia";
+  context.textAlign = "center";
+  context.fillText(label, rect.x + rect.width / 2 + 10, rect.y + 24);
+
+  context.fillStyle = accentColor;
+  if (label === "PAUSE") {
+    context.fillRect(rect.x + 13, rect.y + 12, 4, 14);
+    context.fillRect(rect.x + 20, rect.y + 12, 4, 14);
+  } else if (label === "RESUME") {
+    context.beginPath();
+    context.moveTo(rect.x + 13, rect.y + 11);
+    context.lineTo(rect.x + 13, rect.y + 27);
+    context.lineTo(rect.x + 27, rect.y + 19);
+    context.closePath();
+    context.fill();
+  } else if (label === "RESTART") {
+    context.strokeStyle = accentColor;
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(rect.x + 20, rect.y + 19, 8, 0.45, Math.PI * 1.65);
+    context.stroke();
+    context.beginPath();
+    context.moveTo(rect.x + 13, rect.y + 11);
+    context.lineTo(rect.x + 13, rect.y + 18);
+    context.lineTo(rect.x + 20, rect.y + 18);
+    context.stroke();
+  }
 }
 
 function drawPauseOverlay() {
