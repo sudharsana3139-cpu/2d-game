@@ -3258,6 +3258,7 @@ function render(time) {
   drawFloweringTree(time);
   drawForegroundPlants(time);
   drawAtmosphericParticles(time);
+  drawVisualEffects();
   drawWindSystem(time);
   drawStartingMarker(time);
   drawPlayer(time);
@@ -3278,6 +3279,8 @@ function frame(time) {
       ? 0
       : Math.min((time - previousFrameTime) / 1000, 0.033);
   previousFrameTime = time;
+  updateVisualEffects(deltaTime);
+  updateAudioEffects();
   if (interfaceState.paused) {
     render(time);
     window.requestAnimationFrame(frame);
@@ -3307,6 +3310,7 @@ function frame(time) {
 
 window.addEventListener("resize", resizeCanvas);
 window.addEventListener("keydown", (event) => {
+  startGardenMusic();
   const key = event.key.toLowerCase();
   if (["arrowleft", "arrowright", "arrowup", "a", "d", "w", " "].includes(key)) {
     event.preventDefault();
@@ -3558,6 +3562,7 @@ canvas.addEventListener("wheel", (event) => {
 }, { passive: false });
 
 canvas.addEventListener("pointerdown", (event) => {
+  startGardenMusic();
   canvas.setPointerCapture(event.pointerId);
   if (event.pointerType === "mouse") {
     const point = getCanvasPoint(event);
