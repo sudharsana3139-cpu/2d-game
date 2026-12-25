@@ -2890,21 +2890,6 @@ function isPointerOnThermalMechanism(event) {
     return false;
   }
 
-  function isPointerOnThermalNode(event) {
-    if (activeLevel !== 1) {
-      return false;
-    }
-    const point = getCanvasPoint(event);
-    const nodes = [
-      bimetallicAssembly.nodeA,
-      bimetallicAssembly.nodeB,
-    ];
-    return nodes.some((node) => {
-      return (
-        Math.hypot(point.x - node.x, point.y - node.y) <= 16
-      );
-    });
-  }
   const point = getCanvasPoint(event);
   return (
     point.x >= thermalMechanism.x &&
@@ -2912,6 +2897,22 @@ function isPointerOnThermalMechanism(event) {
     point.y >= thermalMechanism.y &&
     point.y <= thermalMechanism.y + thermalMechanism.height
   );
+}
+
+function isPointerOnThermalNode(event) {
+  if (activeLevel !== 1) {
+    return false;
+  }
+  const point = getCanvasPoint(event);
+  const nodes = [
+    bimetallicAssembly.nodeA,
+    bimetallicAssembly.nodeB,
+  ];
+  return nodes.some((node) => {
+    return (
+      Math.hypot(point.x - node.x, point.y - node.y) <= 16
+    );
+  });
 }
 
 function isPointerOnLevelTwoAssembly(event) {
@@ -2954,23 +2955,6 @@ function isPointerOnGateSwitch(event) {
     return false;
   }
 
-  function isPointerOnCircuitLatch(event) {
-    const point = getCanvasPoint(event);
-    const panel =
-      activeLevel === 1
-        ? { x: 470, y: 516, width: 310, height: 92 }
-        : { x: 340, y: 470, width: 390, height: 125 };
-    return pointInRect(point, panel);
-  }
-
-  function isPointerOnLevelTwoExit(event) {
-    if (activeLevel !== 2) {
-      return false;
-    }
-    const point = getCanvasPoint(event);
-    const exitSwitch = levelTwo.exitSwitch;
-    return pointInRect(point, exitSwitch);
-  }
   const point = getCanvasPoint(event);
   const gateSwitch = puzzleState.gateSwitch;
   return (
@@ -2979,6 +2963,23 @@ function isPointerOnGateSwitch(event) {
     point.y >= gateSwitch.y &&
     point.y <= gateSwitch.y + gateSwitch.height
   );
+}
+
+function isPointerOnCircuitLatch(event) {
+  const point = getCanvasPoint(event);
+  const panel =
+    activeLevel === 1
+      ? { x: 470, y: 516, width: 310, height: 92 }
+      : { x: 340, y: 470, width: 390, height: 125 };
+  return pointInRect(point, panel);
+}
+
+function isPointerOnLevelTwoExit(event) {
+  if (activeLevel !== 2) {
+    return false;
+  }
+  const point = getCanvasPoint(event);
+  return pointInRect(point, levelTwo.exitSwitch);
 }
 
 function toggleGateSwitch() {
