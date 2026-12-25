@@ -2232,6 +2232,7 @@ function resetGame() {
   levelOne.completed = false;
   levelOne.stage = 0;
   levelOne.nextLatchIndex = 0;
+  interfaceState.paused = false;
   resetCounterweightSystem();
   resetLevelTwoAssembly();
   resetPlayer();
@@ -3025,6 +3026,9 @@ window.addEventListener("keydown", (event) => {
   if (key === "r") {
     resetGame();
   }
+  if (key === "p" && !event.repeat) {
+    interfaceState.paused = !interfaceState.paused;
+  }
   if (key === "1") {
     activeLevel = 1;
     document.title = "Level 1 - Beginner Garden";
@@ -3256,7 +3260,12 @@ canvas.addEventListener("wheel", (event) => {
 canvas.addEventListener("pointerdown", (event) => {
   canvas.setPointerCapture(event.pointerId);
   if (event.pointerType === "mouse") {
-    if (isPointerOnCircuitLatch(event)) {
+    const point = getCanvasPoint(event);
+    if (pointInRect(point, interfaceState.pauseButton)) {
+      interfaceState.paused = !interfaceState.paused;
+    } else if (pointInRect(point, interfaceState.restartButton)) {
+      resetGame();
+    } else if (isPointerOnCircuitLatch(event)) {
       if (activeLevel === 2) {
         attemptLevelTwoLatchActivation();
       } else {
