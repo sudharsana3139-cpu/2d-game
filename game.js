@@ -79,6 +79,8 @@ const menuButtons = {
   levelOne: { x: 390, y: 410, width: 220, height: 58 },
   levelTwo: { x: 670, y: 410, width: 220, height: 58 },
   back: { x: 520, y: 510, width: 240, height: 54 },
+  endRestart: { x: 420, y: 455, width: 210, height: 54 },
+  endMenu: { x: 650, y: 455, width: 210, height: 54 },
 };
 
 const levelTwoAssembly = {
@@ -3191,6 +3193,26 @@ function drawGameOverOverlay() {
   context.fillText("PRESS R TO RESTART    ENTER FOR MENU", 640, 424);
 }
 
+function drawEndStateActions() {
+  if (
+    interfaceState.state !== "level-completed" &&
+    interfaceState.state !== "game-over" &&
+    interfaceState.state !== "victory"
+  ) {
+    return;
+  }
+  drawInterfaceButton(
+    menuButtons.endRestart,
+    "RESTART",
+    "#78b891"
+  );
+  drawInterfaceButton(
+    menuButtons.endMenu,
+    "MAIN MENU",
+    "#d7b45a"
+  );
+}
+
 function drawLevelTwoHud() {
   roundedRect(28, 26, 260, 58, 10, "rgba(8, 20, 24, 0.78)", "#738d7d", 1);
   context.fillStyle = "#d8c07c";
@@ -3284,7 +3306,10 @@ function drawLevelComplete() {
 }
 
 function drawFailure() {
-  if (!player.failed) {
+  if (
+    interfaceState.state !== "playing" ||
+    !player.failed
+  ) {
     return;
   }
 
@@ -3305,7 +3330,10 @@ function drawFailure() {
 }
 
 function drawCounterweightFailure() {
-  if (!levelTwo.failed) {
+  if (
+    interfaceState.state !== "playing" ||
+    !levelTwo.failed
+  ) {
     return;
   }
 
@@ -3325,7 +3353,10 @@ function drawCounterweightFailure() {
 }
 
 function drawLevelTwoComplete() {
-  if (!levelTwo.completed) {
+  if (
+    interfaceState.state !== "playing" ||
+    !levelTwo.completed
+  ) {
     return;
   }
 
@@ -3391,6 +3422,7 @@ function render(time) {
   drawLevelSelectionOverlay();
   drawVictoryOverlay();
   drawGameOverOverlay();
+  drawEndStateActions();
 
   context.fillStyle = "rgba(4, 13, 18, 0.18)";
   context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
@@ -3757,9 +3789,9 @@ canvas.addEventListener("pointerdown", (event) => {
       interfaceState.state === "game-over" ||
       interfaceState.state === "victory"
     ) {
-      if (pointInRect(point, interfaceState.restartButton)) {
+      if (pointInRect(point, menuButtons.endRestart)) {
         resetGame();
-      } else if (pointInRect(point, menuButtons.back)) {
+      } else if (pointInRect(point, menuButtons.endMenu)) {
         interfaceState.state = "menu";
       }
       return;
