@@ -27,6 +27,11 @@ let activeLevel =
     ? 2
     : 1;
 
+document.title =
+  activeLevel === 2
+    ? "Level 2 - Stone Counterweights"
+    : "Level 1 - Beginner Garden";
+
 const levelOne = {
   name: "BEGINNER GARDEN",
   objective: "Learn temperature, bending, and circuit control.",
@@ -1907,10 +1912,12 @@ window.addEventListener("keydown", (event) => {
   }
   if (key === "1") {
     activeLevel = 1;
+    document.title = "Level 1 - Beginner Garden";
     resetGame();
   }
   if (key === "2") {
     activeLevel = 2;
+    document.title = "Level 2 - Stone Counterweights";
     resetGame();
   }
   if (key === "q") {
