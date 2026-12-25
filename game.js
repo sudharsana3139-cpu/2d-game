@@ -367,6 +367,7 @@ const player = {
   state: "idle",
   stateTime: 0,
   landingTimer: 0,
+  stepTimer: 0,
   health: 3,
   failed: false,
 };
@@ -919,6 +920,13 @@ function updateTemperatureSystem(deltaTime) {
     operation = thermalControl.mode;
   }
 
+  if (operation !== audioState.lastThermalOperation) {
+    if (operation === "heating" || operation === "cooling") {
+      playThermalSound(operation);
+    }
+    audioState.lastThermalOperation = operation;
+  }
+
   if (operation === "heating") {
     bimetallicAssembly.temperatureA = clampTemperature(
       bimetallicAssembly.temperatureA +
@@ -1136,6 +1144,50 @@ function playLatchTone(state) {
   gain.connect(contextForAudio.destination);
   oscillator.start(now);
   oscillator.stop(now + 0.24);
+  if (state === "activated") {
+    const effectX =
+      activeLevel === 2
+        ? levelTwoAssembly.x + levelTwoAssembly.width / 2
+        : 625;
+    const effectY =
+      activeLevel === 2
+        ? levelTwoAssembly.y + 90
+        : 455;
+    spawnVisualEffect(
+      effectX,
+      effectY,
+      "rgba(111, 215, 164, 1)",
+      11,
+      1
+    );
+  }
+}
+
+function updateAudioEffects() {
+  const levelOneComplete = levelOne.completed;
+  if (
+    levelOneComplete &&
+    !audioState.lastLevelOneComplete
+  ) {
+    playVictorySound();
+  }
+  audioState.lastLevelOneComplete = levelOneComplete;
+
+  const levelTwoComplete = levelTwo.completed;
+  if (
+    levelTwoComplete &&
+    !audioState.lastLevelTwoComplete
+  ) {
+    playVictorySound();
+  }
+  audioState.lastLevelTwoComplete = levelTwoComplete;
+
+  const failure =
+    player.failed || levelTwo.failed;
+  if (failure && !audioState.lastLevelTwoFailed) {
+    playFailureSound();
+  }
+  audioState.lastLevelTwoFailed = failure;
 }
 
 function updateCircuitLatches(deltaTime) {
@@ -1295,6 +1347,13 @@ function updateLevelTwoAssembly(deltaTime) {
     operation = "cooling";
   }
 
+  if (operation !== audioState.lastThermalOperation) {
+    if (operation === "heating" || operation === "cooling") {
+      playThermalSound(operation);
+    }
+    audioState.lastThermalOperation = operation;
+  }
+
   if (operation === "heating") {
     selectedStrip.temperature = clampTemperature(
       selectedStrip.temperature + HEATING_RATE * deltaTime
@@ -1432,6 +1491,15 @@ function updateCounterweightSystem(deltaTime) {
       player.velocityY = -330;
       player.y -= 8;
       playLatchTone("locked");
+      playNoise(0.34, 0.065, 620);
+      playTone(120, 0.34, 0.04, "sawtooth", 62);
+      spawnVisualEffect(
+        stone.x + stone.width / 2,
+        stone.y + stone.height / 2,
+        "rgba(224, 180, 98, 1)",
+        14,
+        1.2
+      );
 
       if (
         counterweightSystem.damage >=
@@ -1477,6 +1545,13 @@ function updateWindSystem(deltaTime) {
       windSystem.nextGust =
         windSystem.elapsed + WIND_GUST_INTERVAL;
     }
+  }
+
+  if (windSystem.gustActive !== audioState.lastWindState) {
+    if (windSystem.gustActive) {
+      playWindSound();
+    }
+    audioState.lastWindState = windSystem.gustActive;
   }
 
   for (let index = 0; index < windTokens.length; index += 1) {
@@ -2508,11 +2583,29 @@ function updatePlayer(deltaTime) {
     player.facing = moveDirection;
   }
 
+  player.stepTimer -= deltaTime;
+  if (
+    player.grounded &&
+    Math.abs(player.velocityX) > 70 &&
+    player.stepTimer <= 0
+  ) {
+    playMovementSound();
+    player.stepTimer = 0.26;
+  }
+
   if (input.jumpQueued && player.grounded) {
     player.velocityY = -PLAYER_JUMP_SPEED;
     player.grounded = false;
     player.state = "jump";
     player.stateTime = 0;
+    playJumpSound();
+    spawnVisualEffect(
+      player.x + player.width / 2,
+      player.y + player.height,
+      "rgba(188, 219, 185, 1)",
+      7,
+      0.7
+    );
   }
   input.jumpQueued = false;
 
@@ -2567,12 +2660,23 @@ function updatePlayer(deltaTime) {
       );
     });
     if (landingPlatform) {
+      const wasAirborne = player.velocityY > 0;
       player.y = landingPlatform.y - player.height;
       player.velocityY = 0;
       player.grounded = true;
       player.state = "land";
       player.stateTime = 0;
       player.landingTimer = 0.16;
+      if (wasAirborne) {
+        playLandingSound();
+        spawnVisualEffect(
+          player.x + player.width / 2,
+          player.y + player.height,
+          "rgba(215, 180, 90, 1)",
+          9,
+          0.8
+        );
+      }
     }
   }
 
