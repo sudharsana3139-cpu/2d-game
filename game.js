@@ -2256,25 +2256,6 @@ function getActivePlatforms() {
     return activePlatforms;
   }
 
-  function resolvePlayerPlatformSides(previousX) {
-    const playerRect = getPlayerRect();
-    for (const platform of getActivePlatforms()) {
-      if (!rectanglesOverlap(playerRect, platform)) {
-        continue;
-      }
-
-      const previousRight = previousX + player.width;
-      const previousLeft = previousX;
-      if (previousRight <= platform.x + 6) {
-        player.x = platform.x - player.width;
-        player.velocityX = 0;
-      } else if (previousLeft >= platform.x + platform.width - 6) {
-        player.x = platform.x + platform.width;
-        player.velocityX = 0;
-      }
-    }
-  }
-
   const activePlatforms = [...platforms, ...puzzleState.elevatedPlatforms];
   if (thermalBridge.active) {
     activePlatforms.push(thermalBridge);
@@ -2284,6 +2265,25 @@ function getActivePlatforms() {
   }
   activePlatforms.push(puzzleState.movablePlatform);
   return activePlatforms;
+}
+
+function resolvePlayerPlatformSides(previousX) {
+  const playerRect = getPlayerRect();
+  for (const platform of getActivePlatforms()) {
+    if (!rectanglesOverlap(playerRect, platform)) {
+      continue;
+    }
+
+    const previousRight = previousX + player.width;
+    const previousLeft = previousX;
+    if (previousRight <= platform.x + 6) {
+      player.x = platform.x - player.width;
+      player.velocityX = 0;
+    } else if (previousLeft >= platform.x + platform.width - 6) {
+      player.x = platform.x + platform.width;
+      player.velocityX = 0;
+    }
+  }
 }
 
 function loseHealth() {
