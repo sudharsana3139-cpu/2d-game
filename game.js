@@ -1205,6 +1205,119 @@ function drawPuzzlePlatforms(time) {
   }
 }
 
+function drawStoneCracks(stone) {
+  context.strokeStyle = "#382d28";
+  context.lineWidth = 2;
+  context.lineCap = "round";
+
+  if (stone.cracks >= 1) {
+    context.beginPath();
+    context.moveTo(stone.x + 22, stone.y + 14);
+    context.lineTo(stone.x + 35, stone.y + 28);
+    context.lineTo(stone.x + 29, stone.y + 39);
+    context.stroke();
+  }
+  if (stone.cracks >= 2) {
+    context.beginPath();
+    context.moveTo(stone.x + 52, stone.y + 18);
+    context.lineTo(stone.x + 43, stone.y + 31);
+    context.lineTo(stone.x + 49, stone.y + 43);
+    context.stroke();
+  }
+  if (stone.cracks >= 3) {
+    context.beginPath();
+    context.moveTo(stone.x + 39, stone.y + 50);
+    context.lineTo(stone.x + 31, stone.y + 61);
+    context.lineTo(stone.x + 43, stone.y + 72);
+    context.stroke();
+  }
+}
+
+function drawCounterweightSystem(time) {
+  if (activeLevel !== 2) {
+    return;
+  }
+
+  const pulse = 0.5 + Math.sin(time * 0.004) * 0.5;
+  for (const pad of counterweightSystem.pressurePads) {
+    context.fillStyle = "#263f3b";
+    context.fillRect(pad.x, pad.y, pad.width, pad.height);
+    context.fillStyle = `rgba(218, 181, 89, ${0.28 + pad.pressure * 0.55})`;
+    context.fillRect(
+      pad.x + 8,
+      pad.y + pad.pressure * 3,
+      pad.width - 16,
+      5
+    );
+    context.fillStyle = "#d7b45a";
+    context.font = "bold 9px Georgia";
+    context.textAlign = "center";
+    context.fillText(
+      pad.pressure > 0.55 ? "PRESSURE" : "PLATE",
+      pad.x + pad.width / 2,
+      pad.y - 10
+    );
+  }
+
+  for (const stone of counterweightSystem.stones) {
+    context.fillStyle = "rgba(4, 12, 15, 0.4)";
+    context.fillRect(stone.x + 8, 255, stone.width - 16, 215);
+    context.strokeStyle = "rgba(197, 174, 115, 0.32)";
+    context.lineWidth = 2;
+    line(stone.x + 8, 255, stone.x + 8, 470);
+    line(stone.x + stone.width - 8, 255, stone.x + stone.width - 8, 470);
+
+    context.fillStyle = "#54615d";
+    context.beginPath();
+    context.moveTo(stone.x + 10, stone.y + 4);
+    context.lineTo(stone.x + stone.width - 10, stone.y);
+    context.lineTo(stone.x + stone.width, stone.y + 22);
+    context.lineTo(stone.x + stone.width - 7, stone.y + stone.height);
+    context.lineTo(stone.x + 9, stone.y + stone.height - 4);
+    context.lineTo(stone.x, stone.y + 24);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = `rgba(183, 206, 181, ${0.12 + pulse * 0.08})`;
+    context.fillRect(
+      stone.x + 12,
+      stone.y + 12,
+      stone.width - 24,
+      10
+    );
+    drawStoneCracks(stone);
+
+    context.fillStyle = stone.hitCooldown > 0 ? "#dc846f" : "#d7b45a";
+    context.font = "bold 9px Georgia";
+    context.textAlign = "center";
+    context.fillText(
+      `CRACKS ${stone.cracks}/3`,
+      stone.x + stone.width / 2,
+      stone.y - 10
+    );
+  }
+
+  context.fillStyle = "#d7b45a";
+  context.font = "bold 12px Georgia";
+  context.textAlign = "left";
+  context.fillText(
+    `COUNTERWEIGHT DAMAGE ${counterweightSystem.damage}/${counterweightSystem.failureLimit}`,
+    700,
+    158
+  );
+  for (let index = 0; index < counterweightSystem.failureLimit; index += 1) {
+    const active = index < counterweightSystem.damage;
+    circle(
+      708 + index * 26,
+      178,
+      8,
+      active ? "#dc846f" : "#2f4541",
+      active ? "#e6c778" : "#61736d",
+      1
+    );
+  }
+}
+
 function drawGateSwitch(time) {
   const gateSwitch = puzzleState.gateSwitch;
   const sunLatch = circuitLatches[2];
