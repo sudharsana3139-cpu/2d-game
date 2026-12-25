@@ -5,6 +5,42 @@ const context = canvas.getContext("2d");
 
 const GAME_WIDTH = 1280;
 const GAME_HEIGHT = 720;
+const PLAYER_WIDTH = 42;
+const PLAYER_HEIGHT = 86;
+const PLAYER_GRAVITY = 1500;
+const PLAYER_SPEED = 270;
+const PLAYER_JUMP_SPEED = 590;
+const PLAYER_SPAWN_X = 240;
+const PLAYER_SPAWN_Y = 486 - PLAYER_HEIGHT;
+
+const platforms = [
+  { x: 0, y: 486, width: 550, height: 234 },
+  { x: 690, y: 486, width: 590, height: 234 },
+];
+
+const input = {
+  left: false,
+  right: false,
+  jumpQueued: false,
+};
+
+const player = {
+  x: PLAYER_SPAWN_X,
+  y: PLAYER_SPAWN_Y,
+  width: PLAYER_WIDTH,
+  height: PLAYER_HEIGHT,
+  velocityX: 0,
+  velocityY: 0,
+  facing: 1,
+  grounded: true,
+  state: "idle",
+  stateTime: 0,
+  landingTimer: 0,
+  health: 3,
+  failed: false,
+};
+
+let previousFrameTime = 0;
 
 function resizeCanvas() {
   const bounds = canvas.getBoundingClientRect();
@@ -486,11 +522,292 @@ function drawAtmosphericParticles(time) {
   }
 }
 
+function drawPit() {
+  context.fillStyle = "#061216";
+  context.fillRect(550, 486, 140, 234);
+  context.fillStyle = createLinearGradient(550, 486, 690, 486, [
+    [0, "#9e7438"],
+    [0.22, "#d2ab55"],
+    [0.78, "#d2ab55"],
+    [1, "#9e7438"],
+  ]);
+  context.fillRect(550, 482, 140, 5);
+
+  context.fillStyle = "rgba(111, 152, 135, 0.18)";
+  context.fillRect(567, 506, 106, 214);
+  context.strokeStyle = "rgba(209, 176, 91, 0.24)";
+  context.lineWidth = 2;
+  line(558, 506, 682, 506);
+  line(558, 548, 682, 548);
+  line(558, 590, 682, 590);
+  line(558, 632, 682, 632);
+  line(558, 674, 682, 674);
+}
+
+function resetPlayer() {
+  player.x = PLAYER_SPAWN_X;
+  player.y = PLAYER_SPAWN_Y;
+  player.velocityX = 0;
+  player.velocityY = 0;
+  player.facing = 1;
+  player.grounded = true;
+  player.state = "idle";
+  player.stateTime = 0;
+  player.landingTimer = 0;
+  player.failed = false;
+}
+
+function resetGame() {
+  player.health = 3;
+  resetPlayer();
+}
+
+function loseHealth() {
+  player.health -= 1;
+  if (player.health <= 0) {
+    player.health = 0;
+    player.failed = true;
+    player.state = "dead";
+    player.velocityX = 0;
+    player.velocityY = 0;
+    return;
+  }
+  resetPlayer();
+}
+
+function isOverlappingPlatform(previousBottom, currentBottom) {
+  return platforms.some((platform) => {
+    const horizontalOverlap =
+      player.x + player.width > platform.x &&
+      player.x < platform.x + platform.width;
+    const crossedPlatformTop =
+      previousBottom <= platform.y + 8 &&
+      currentBottom >= platform.y;
+    return horizontalOverlap && crossedPlatformTop;
+  });
+}
+
+function updatePlayer(deltaTime) {
+  if (player.failed) {
+    return;
+  }
+
+  const moveDirection =
+    (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  const targetVelocity = moveDirection * PLAYER_SPEED;
+  const response = moveDirection === 0 ? 10 : 14;
+  player.velocityX +=
+    (targetVelocity - player.velocityX) *
+    Math.min(1, deltaTime * response);
+
+  if (moveDirection !== 0) {
+    player.facing = moveDirection;
+  }
+
+  if (input.jumpQueued && player.grounded) {
+    player.velocityY = -PLAYER_JUMP_SPEED;
+    player.grounded = false;
+    player.state = "jump";
+    player.stateTime = 0;
+  }
+  input.jumpQueued = false;
+
+  const previousBottom = player.y + player.height;
+  player.x += player.velocityX * deltaTime;
+  player.x = Math.max(0, Math.min(GAME_WIDTH - player.width, player.x));
+
+  player.velocityY += PLAYER_GRAVITY * deltaTime;
+  player.y += player.velocityY * deltaTime;
+
+  const currentBottom = player.y + player.height;
+  player.grounded = false;
+
+  if (player.velocityY >= 0 && isOverlappingPlatform(previousBottom, currentBottom)) {
+    const landingPlatform = platforms.find((platform) => {
+      const horizontalOverlap =
+        player.x + player.width > platform.x &&
+        player.x < platform.x + platform.width;
+      return (
+        horizontalOverlap &&
+        previousBottom <= platform.y + 8 &&
+        currentBottom >= platform.y
+      );
+    });
+    if (landingPlatform) {
+      player.y = landingPlatform.y - player.height;
+      player.velocityY = 0;
+      player.grounded = true;
+      player.state = "land";
+      player.stateTime = 0;
+      player.landingTimer = 0.16;
+    }
+  }
+
+  if (player.y > GAME_HEIGHT + 80) {
+    loseHealth();
+    return;
+  }
+
+  player.stateTime += deltaTime;
+  if (player.landingTimer > 0) {
+    player.landingTimer -= deltaTime;
+    if (player.landingTimer <= 0) {
+      player.state = Math.abs(player.velocityX) > 20 ? "walk" : "idle";
+    }
+  } else if (!player.grounded) {
+    player.state = player.velocityY < 0 ? "jump" : "fall";
+  } else if (Math.abs(player.velocityX) > 20) {
+    player.state = "walk";
+  } else {
+    player.state = "idle";
+  }
+}
+
+function drawPlayer(time) {
+  const walkingCycle =
+    player.state === "walk" ? Math.sin(time * 0.014) : 0;
+  const idleBob =
+    player.state === "idle" ? Math.sin(time * 0.004) * 2 : 0;
+  const landingProgress =
+    player.state === "land"
+      ? Math.min(1, player.stateTime / 0.16)
+      : 1;
+  const squash =
+    player.state === "land"
+      ? 0.78 + 0.22 * landingProgress
+      : 1;
+
+  context.save();
+  context.fillStyle = "rgba(3, 12, 15, 0.42)";
+  context.beginPath();
+  context.ellipse(
+    player.x + player.width / 2,
+    486,
+    player.grounded ? 29 : 22,
+    player.grounded ? 7 : 4,
+    0,
+    0,
+    Math.PI * 2
+  );
+  context.fill();
+
+  context.translate(
+    player.x + player.width / 2,
+    player.y + player.height + idleBob
+  );
+  context.scale(player.facing, squash);
+
+  const legSwing =
+    player.state === "walk" ? walkingCycle * 9 : 0;
+  const jumpTuck =
+    player.state === "jump" ? -7 : player.state === "fall" ? 8 : 0;
+
+  context.strokeStyle = "#173630";
+  context.lineWidth = 10;
+  context.lineCap = "round";
+  context.beginPath();
+  context.moveTo(-8, -28);
+  context.lineTo(-10 + legSwing, -7 + jumpTuck);
+  context.moveTo(8, -28);
+  context.lineTo(10 - legSwing, -7 - jumpTuck);
+  context.stroke();
+
+  context.strokeStyle = "#d3ac53";
+  context.lineWidth = 5;
+  context.beginPath();
+  context.moveTo(-11 + legSwing, -7 + jumpTuck);
+  context.lineTo(-17 + legSwing, -2 + jumpTuck);
+  context.moveTo(11 - legSwing, -7 - jumpTuck);
+  context.lineTo(17 - legSwing, -2 - jumpTuck);
+  context.stroke();
+
+  roundedRect(-19, -68, 38, 43, 9, "#315e55", "#90b9a2", 2);
+  context.fillStyle = "#c79b47";
+  context.fillRect(-19, -48, 38, 7);
+  context.fillStyle = "#ebcb73";
+  context.fillRect(-19, -48, 38, 2);
+
+  context.strokeStyle = "#4b7769";
+  context.lineWidth = 8;
+  context.beginPath();
+  context.moveTo(-16, -63);
+  context.lineTo(-27, -45 + legSwing * 0.25);
+  context.moveTo(16, -63);
+  context.lineTo(27, -45 - legSwing * 0.25);
+  context.stroke();
+
+  context.fillStyle = "#d8b476";
+  circle(-27, -43 + legSwing * 0.25, 5, "#d8b476");
+  circle(27, -43 - legSwing * 0.25, 5, "#d8b476");
+
+  circle(0, -81, 16, "#d8b476", "#f2d39a", 2);
+  context.fillStyle = "#172725";
+  context.beginPath();
+  context.arc(0, -85, 17, Math.PI, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "#d7b65b";
+  context.fillRect(-17, -86, 34, 5);
+  context.fillStyle = "#efcf72";
+  context.fillRect(-13, -88, 26, 3);
+
+  context.fillStyle = "#172725";
+  circle(-6, -81, 1.7, "#172725");
+  circle(6, -81, 1.7, "#172725");
+  context.restore();
+}
+
+function drawHud() {
+  roundedRect(28, 26, 205, 58, 10, "rgba(8, 20, 24, 0.78)", "#738d7d", 1);
+  context.fillStyle = "#d8c07c";
+  context.font = "bold 15px Georgia";
+  context.textAlign = "left";
+  context.fillText("JADE GUARDIAN", 45, 50);
+
+  for (let index = 0; index < 3; index += 1) {
+    const active = index < player.health;
+    circle(
+      50 + index * 30,
+      69,
+      8,
+      active ? "#63b887" : "#263c3b",
+      active ? "#d1d79a" : "#4d615d",
+      1
+    );
+  }
+
+  context.fillStyle = "rgba(220, 229, 213, 0.64)";
+  context.font = "14px Georgia";
+  context.textAlign = "right";
+  context.fillText("A / D  MOVE    W / SPACE  JUMP", GAME_WIDTH - 32, 48);
+}
+
+function drawFailure() {
+  if (!player.failed) {
+    return;
+  }
+
+  context.fillStyle = "rgba(3, 10, 13, 0.78)";
+  context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  roundedRect(350, 245, 580, 230, 18, "rgba(15, 32, 31, 0.96)", "#c9a95a", 2);
+
+  context.fillStyle = "#e2c470";
+  context.font = "bold 38px Georgia";
+  context.textAlign = "center";
+  context.fillText("THE TERRACE HAS CLAIMED YOU", 640, 330);
+  context.fillStyle = "#c8d2c3";
+  context.font = "20px Georgia";
+  context.fillText("Your jade spirit is depleted.", 640, 377);
+  context.fillStyle = "#d5b35c";
+  context.font = "bold 18px Georgia";
+  context.fillText("PRESS R OR ENTER TO BEGIN AGAIN", 640, 424);
+}
+
 function render(time) {
   context.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   drawAtmosphere(time);
   drawDistantPagoda();
   drawJadePlatform();
+  drawPit();
   drawGardenWall();
   drawPavilion();
   drawLantern(312, 420, 0.76, 1);
@@ -500,16 +817,80 @@ function render(time) {
   drawFloweringTree(time);
   drawForegroundPlants(time);
   drawAtmosphericParticles(time);
+  drawPlayer(time);
+  drawHud();
+  drawFailure();
 
   context.fillStyle = "rgba(4, 13, 18, 0.18)";
   context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 }
 
 function frame(time) {
+  const deltaTime =
+    previousFrameTime === 0
+      ? 0
+      : Math.min((time - previousFrameTime) / 1000, 0.033);
+  previousFrameTime = time;
+  updatePlayer(deltaTime);
   render(time);
   window.requestAnimationFrame(frame);
 }
 
 window.addEventListener("resize", resizeCanvas);
+window.addEventListener("keydown", (event) => {
+  const key = event.key.toLowerCase();
+  if (["arrowleft", "arrowright", "arrowup", "a", "d", "w", " "].includes(key)) {
+    event.preventDefault();
+  }
+  if (key === "arrowleft" || key === "a") {
+    input.left = true;
+  }
+  if (key === "arrowright" || key === "d") {
+    input.right = true;
+  }
+  if (
+    (key === "arrowup" || key === "w" || key === " ") &&
+    !event.repeat
+  ) {
+    input.jumpQueued = true;
+  }
+  if ((key === "r" || key === "enter") && player.failed) {
+    resetGame();
+  }
+});
+
+window.addEventListener("keyup", (event) => {
+  const key = event.key.toLowerCase();
+  if (key === "arrowleft" || key === "a") {
+    input.left = false;
+  }
+  if (key === "arrowright" || key === "d") {
+    input.right = false;
+  }
+});
+
+canvas.addEventListener("pointerdown", (event) => {
+  canvas.setPointerCapture(event.pointerId);
+  const bounds = canvas.getBoundingClientRect();
+  const relativeY = (event.clientY - bounds.top) / bounds.height;
+  if (relativeY < 0.34) {
+    input.jumpQueued = true;
+  } else {
+    const relativeX = (event.clientX - bounds.left) / bounds.width;
+    input.left = relativeX < 0.5;
+    input.right = relativeX >= 0.5;
+  }
+});
+
+canvas.addEventListener("pointerup", () => {
+  input.left = false;
+  input.right = false;
+});
+
+canvas.addEventListener("pointercancel", () => {
+  input.left = false;
+  input.right = false;
+});
+
 resizeCanvas();
 window.requestAnimationFrame(frame);
