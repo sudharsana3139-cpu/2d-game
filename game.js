@@ -91,7 +91,7 @@ const levelTwoLatches = [
   {
     name: "ROOT",
     stripIndex: 0,
-    targetTemperature: 35,
+    targetTemperature: 33,
     targetAngle: -20,
     activated: false,
     feedback: 0,
@@ -99,7 +99,7 @@ const levelTwoLatches = [
   {
     name: "FORGE",
     stripIndex: 1,
-    targetTemperature: 55,
+    targetTemperature: 50,
     targetAngle: 0,
     activated: false,
     feedback: 0,
@@ -107,7 +107,7 @@ const levelTwoLatches = [
   {
     name: "SUN",
     stripIndex: 2,
-    targetTemperature: 75,
+    targetTemperature: 57,
     targetAngle: 20,
     activated: false,
     feedback: 0,
@@ -115,7 +115,7 @@ const levelTwoLatches = [
   {
     name: "CROWN",
     stripIndex: 0,
-    targetTemperature: 90,
+    targetTemperature: 65,
     targetAngle: 35,
     activated: false,
     feedback: 0,
