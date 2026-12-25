@@ -3244,6 +3244,22 @@ function drawLevelTwoHud() {
 }
 
 function drawLevelComplete() {
+  if (interfaceState.state === "level-completed") {
+    context.fillStyle = "rgba(3, 10, 13, 0.72)";
+    context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    roundedRect(350, 245, 580, 230, 18, "rgba(15, 32, 31, 0.96)", "#c9a95a", 2);
+    context.fillStyle = "#e2c470";
+    context.font = "bold 38px Georgia";
+    context.textAlign = "center";
+    context.fillText("LEVEL 1 COMPLETE", 640, 330);
+    context.fillStyle = "#c8d2c3";
+    context.font = "20px Georgia";
+    context.fillText("The Beginner Garden is restored.", 640, 377);
+    context.fillStyle = "#d5b35c";
+    context.font = "bold 18px Georgia";
+    context.fillText("PRESS R TO REPLAY    ENTER FOR MENU", 640, 424);
+    return;
+  }
   if (!levelOne.completed) {
     return;
   }
@@ -3714,6 +3730,39 @@ canvas.addEventListener("pointerdown", (event) => {
   canvas.setPointerCapture(event.pointerId);
   if (event.pointerType === "mouse") {
     const point = getCanvasPoint(event);
+    if (interfaceState.state === "menu") {
+      if (pointInRect(point, menuButtons.play)) {
+        activeLevel = 1;
+        resetGame();
+      } else if (pointInRect(point, menuButtons.levels)) {
+        interfaceState.state = "level-selection";
+      }
+      return;
+    }
+    if (interfaceState.state === "level-selection") {
+      if (pointInRect(point, menuButtons.levelOne)) {
+        activeLevel = 1;
+        resetGame();
+      } else if (pointInRect(point, menuButtons.levelTwo)) {
+        activeLevel = 2;
+        resetGame();
+      } else if (pointInRect(point, menuButtons.back)) {
+        interfaceState.state = "menu";
+      }
+      return;
+    }
+    if (
+      interfaceState.state === "level-completed" ||
+      interfaceState.state === "game-over" ||
+      interfaceState.state === "victory"
+    ) {
+      if (pointInRect(point, interfaceState.restartButton)) {
+        resetGame();
+      } else if (pointInRect(point, menuButtons.back)) {
+        interfaceState.state = "menu";
+      }
+      return;
+    }
     if (pointInRect(point, interfaceState.pauseButton)) {
       interfaceState.paused = !interfaceState.paused;
     } else if (pointInRect(point, interfaceState.restartButton)) {
