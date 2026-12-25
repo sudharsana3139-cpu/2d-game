@@ -1449,8 +1449,8 @@ function drawCircuitLatches() {
   }
 }
 
-function drawThermalBridge() {
-  if (!thermalBridge.active) {
+function drawThermalBridge(active = thermalBridge.active) {
+  if (!active) {
     return;
   }
 
@@ -2611,12 +2611,23 @@ window.addEventListener("keydown", (event) => {
     resetGame();
   }
   if (key === "q") {
-    bimetallicAssembly.angleOffset =
-      Math.max(-35, bimetallicAssembly.angleOffset - 5);
+    if (activeLevel === 2) {
+      adjustLevelTwoAngle(-5);
+    } else {
+      bimetallicAssembly.angleOffset =
+        Math.max(-35, bimetallicAssembly.angleOffset - 5);
+    }
   }
   if (key === "e") {
-    bimetallicAssembly.angleOffset =
-      Math.min(35, bimetallicAssembly.angleOffset + 5);
+    if (activeLevel === 2) {
+      adjustLevelTwoAngle(5);
+    } else {
+      bimetallicAssembly.angleOffset =
+        Math.min(35, bimetallicAssembly.angleOffset + 5);
+    }
+  }
+  if (key === "x" && activeLevel === 2 && !event.repeat) {
+    cycleLevelTwoStrip();
   }
   if (key === "h") {
     input.heat = true;
@@ -2668,6 +2679,17 @@ function isPointerOnThermalMechanism(event) {
   );
 }
 
+function isPointerOnLevelTwoAssembly(event) {
+  const point = getCanvasPoint(event);
+  const assembly = levelTwoAssembly;
+  return (
+    point.x >= assembly.x &&
+    point.x <= assembly.x + assembly.width &&
+    point.y >= assembly.y &&
+    point.y <= assembly.y + assembly.height
+  );
+}
+
 function isPointerOnGateSwitch(event) {
   const point = getCanvasPoint(event);
   const gateSwitch = puzzleState.gateSwitch;
@@ -2692,30 +2714,45 @@ function toggleGateSwitch() {
 canvas.addEventListener("pointermove", (event) => {
   canvas.style.cursor =
     isPointerOnThermalMechanism(event) ||
-    isPointerOnGateSwitch(event)
+    isPointerOnGateSwitch(event) ||
+    (activeLevel === 2 && isPointerOnLevelTwoAssembly(event))
     ? "pointer"
     : "default";
 });
 
 canvas.addEventListener("wheel", (event) => {
-  if (!isPointerOnThermalMechanism(event)) {
+  const isLevelTwoAssembly =
+    activeLevel === 2 && isPointerOnLevelTwoAssembly(event);
+  if (
+    !isLevelTwoAssembly &&
+    !isPointerOnThermalMechanism(event)
+  ) {
     return;
   }
   event.preventDefault();
-  bimetallicAssembly.angleOffset = Math.max(
-    -35,
-    Math.min(
-      35,
-      bimetallicAssembly.angleOffset -
-        Math.sign(event.deltaY) * 3
-    )
-  );
+  if (isLevelTwoAssembly) {
+    adjustLevelTwoAngle(-Math.sign(event.deltaY) * 3);
+  } else {
+    bimetallicAssembly.angleOffset = Math.max(
+      -35,
+      Math.min(
+        35,
+        bimetallicAssembly.angleOffset -
+          Math.sign(event.deltaY) * 3
+      )
+    );
+  }
 }, { passive: false });
 
 canvas.addEventListener("pointerdown", (event) => {
   canvas.setPointerCapture(event.pointerId);
   if (event.pointerType === "mouse") {
-    if (isPointerOnGateSwitch(event)) {
+    if (
+      activeLevel === 2 &&
+      isPointerOnLevelTwoAssembly(event)
+    ) {
+      cycleLevelTwoStrip();
+    } else if (isPointerOnGateSwitch(event)) {
       toggleGateSwitch();
     } else if (isPointerOnThermalMechanism(event)) {
       attemptLatchActivation();
