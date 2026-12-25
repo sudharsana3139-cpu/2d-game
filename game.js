@@ -2156,7 +2156,7 @@ function updatePlayer(deltaTime) {
   const verticalOverlap =
     player.y < gate.y + gate.height &&
     player.y + player.height > gate.y;
-  if (!gate.open && verticalOverlap) {
+  if (activeLevel === 1 && !gate.open && verticalOverlap) {
     const previousRight = previousX + player.width;
     const currentRight = player.x + player.width;
     const previousLeft = previousX;
@@ -2670,6 +2670,9 @@ function getCanvasPoint(event) {
 }
 
 function isPointerOnThermalMechanism(event) {
+  if (activeLevel !== 1) {
+    return false;
+  }
   const point = getCanvasPoint(event);
   return (
     point.x >= thermalMechanism.x &&
@@ -2691,6 +2694,9 @@ function isPointerOnLevelTwoAssembly(event) {
 }
 
 function isPointerOnGateSwitch(event) {
+  if (activeLevel !== 1) {
+    return false;
+  }
   const point = getCanvasPoint(event);
   const gateSwitch = puzzleState.gateSwitch;
   return (
