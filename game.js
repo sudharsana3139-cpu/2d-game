@@ -24,10 +24,9 @@ const COUNTERWEIGHT_FAILURE_LIMIT = 3;
 const WIND_GUST_INTERVAL = 8;
 const WIND_GUST_DURATION = 2.4;
 
-let activeLevel =
-  new URLSearchParams(window.location.search).get("level") === "2"
-    ? 2
-    : 1;
+const requestedLevel =
+  new URLSearchParams(window.location.search).get("level");
+let activeLevel = requestedLevel === "2" ? 2 : 1;
 
 document.title =
   activeLevel === 2
@@ -67,7 +66,7 @@ const levelTwo = {
 };
 
 const interfaceState = {
-  state: "menu",
+  state: requestedLevel ? "playing" : "menu",
   previousState: "menu",
   paused: false,
   pauseButton: { x: 1078, y: 26, width: 76, height: 38 },
