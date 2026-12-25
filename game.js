@@ -45,7 +45,90 @@ const levelOne = {
 const levelTwo = {
   name: "STONE COUNTERWEIGHTS",
   failed: false,
+  completed: false,
+  nextLatchIndex: 0,
 };
+
+const levelTwoAssembly = {
+  x: 340,
+  y: 240,
+  width: 390,
+  height: 225,
+  selectedStrip: 0,
+  bridgeActive: false,
+  strips: [
+    {
+      name: "JADE",
+      temperature: 18,
+      referenceTemperature: 18,
+      angleOffset: 0,
+      bend: 0,
+      targetBend: 0,
+      color: "#73b891",
+    },
+    {
+      name: "EMBER",
+      temperature: 20,
+      referenceTemperature: 20,
+      angleOffset: 0,
+      bend: 0,
+      targetBend: 0,
+      color: "#c88445",
+    },
+    {
+      name: "SUN",
+      temperature: 22,
+      referenceTemperature: 22,
+      angleOffset: 0,
+      bend: 0,
+      targetBend: 0,
+      color: "#e2c470",
+    },
+  ],
+};
+
+const levelTwoLatches = [
+  {
+    name: "ROOT",
+    stripIndex: 0,
+    targetTemperature: 35,
+    targetAngle: -20,
+    activated: false,
+    feedback: 0,
+  },
+  {
+    name: "FORGE",
+    stripIndex: 1,
+    targetTemperature: 55,
+    targetAngle: 0,
+    activated: false,
+    feedback: 0,
+  },
+  {
+    name: "SUN",
+    stripIndex: 2,
+    targetTemperature: 75,
+    targetAngle: 20,
+    activated: false,
+    feedback: 0,
+  },
+  {
+    name: "CROWN",
+    stripIndex: 0,
+    targetTemperature: 90,
+    targetAngle: 35,
+    activated: false,
+    feedback: 0,
+  },
+];
+
+const levelTwoPlatforms = [
+  { x: 575, y: 430, width: 75, height: 18 },
+  { x: 680, y: 370, width: 90, height: 18 },
+  { x: 805, y: 310, width: 95, height: 18 },
+  { x: 940, y: 255, width: 95, height: 18 },
+  { x: 1080, y: 340, width: 85, height: 18 },
+];
 
 const windSystem = {
   elapsed: 0,
@@ -919,6 +1002,25 @@ function resetCounterweightSystem() {
   windTokens[1].collected = false;
 }
 
+function resetLevelTwoAssembly() {
+  levelTwo.failed = false;
+  levelTwo.completed = false;
+  levelTwo.nextLatchIndex = 0;
+  levelTwoAssembly.selectedStrip = 0;
+  levelTwoAssembly.bridgeActive = false;
+  const temperatures = [18, 20, 22];
+  levelTwoAssembly.strips.forEach((strip, index) => {
+    strip.temperature = temperatures[index];
+    strip.angleOffset = 0;
+    strip.bend = 0;
+    strip.targetBend = 0;
+  });
+  for (const latch of levelTwoLatches) {
+    latch.activated = false;
+    latch.feedback = 0;
+  }
+}
+
 function getStoneOverlap(stone) {
   return (
     player.x + player.width > stone.x &&
@@ -929,8 +1031,85 @@ function getStoneOverlap(stone) {
 }
 
 function updateCounterweightSystem(deltaTime) {
-  if (levelTwo.failed) {
+  if (levelTwo.failed || levelTwo.completed) {
     return;
+  }
+
+  function updateLevelTwoAssembly(deltaTime) {
+    const selectedStrip =
+      levelTwoAssembly.strips[levelTwoAssembly.selectedStrip];
+    let operation = null;
+    if (input.heat) {
+      operation = "heating";
+    } else if (input.cool) {
+      operation = "cooling";
+    }
+
+    if (operation === "heating") {
+      selectedStrip.temperature = clampTemperature(
+        selectedStrip.temperature + HEATING_RATE * deltaTime
+      );
+    } else if (operation === "cooling") {
+      selectedStrip.temperature = clampTemperature(
+        selectedStrip.temperature - COOLING_RATE * deltaTime
+      );
+    }
+
+    for (const strip of levelTwoAssembly.strips) {
+      strip.targetBend = Math.max(
+        -MAX_BEND_ANGLE,
+        Math.min(
+          MAX_BEND_ANGLE,
+          (strip.temperature - strip.referenceTemperature) *
+            BEND_PER_TEMPERATURE_DEGREE +
+            strip.angleOffset
+        )
+      );
+      strip.bend +=
+        (strip.targetBend - strip.bend) *
+        Math.min(1, deltaTime * 5);
+    }
+
+    const currentLatch =
+      levelTwoLatches[levelTwo.nextLatchIndex];
+    if (
+      currentLatch &&
+      levelTwoAssembly.selectedStrip === currentLatch.stripIndex &&
+      Math.abs(
+        selectedStrip.temperature - currentLatch.targetTemperature
+      ) <= LATCH_TEMPERATURE_TOLERANCE &&
+      Math.abs(selectedStrip.bend - currentLatch.targetAngle) <=
+        LATCH_ANGLE_TOLERANCE
+    ) {
+      currentLatch.activated = true;
+      currentLatch.feedback = 1;
+      levelTwo.nextLatchIndex += 1;
+      playLatchTone("activated");
+    }
+
+    for (const latch of levelTwoLatches) {
+      latch.feedback = Math.max(0, latch.feedback - deltaTime * 2.2);
+    }
+
+    levelTwoAssembly.bridgeActive = levelTwo.nextLatchIndex >= 1;
+    levelTwo.completed =
+      levelTwo.nextLatchIndex >= levelTwoLatches.length;
+  }
+
+  function cycleLevelTwoStrip() {
+    levelTwoAssembly.selectedStrip =
+      (levelTwoAssembly.selectedStrip + 1) %
+      levelTwoAssembly.strips.length;
+    playLatchTone("activated");
+  }
+
+  function adjustLevelTwoAngle(amount) {
+    const selectedStrip =
+      levelTwoAssembly.strips[levelTwoAssembly.selectedStrip];
+    selectedStrip.angleOffset = Math.max(
+      -35,
+      Math.min(35, selectedStrip.angleOffset + amount)
+    );
   }
 
   counterweightSystem.pressurePads.forEach((pad, index) => {
