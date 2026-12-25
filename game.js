@@ -335,6 +335,17 @@ const circuitLatches = [
 ];
 
 let audioContext = null;
+const audioState = {
+  musicStarted: false,
+  musicTimer: null,
+  lastThermalOperation: null,
+  lastWindState: false,
+  lastLevelOneComplete: false,
+  lastLevelTwoComplete: false,
+  lastLevelTwoFailed: false,
+};
+
+const visualEffects = [];
 
 const input = {
   left: false,
@@ -934,6 +945,167 @@ function getAudioContext() {
     audioContext.resume();
   }
   return audioContext;
+}
+
+function playTone(frequency, duration, volume = 0.04, type = "sine", endFrequency = frequency) {
+  const contextForAudio = getAudioContext();
+  if (!contextForAudio) {
+    return;
+  }
+  const oscillator = contextForAudio.createOscillator();
+  const gain = contextForAudio.createGain();
+  const now = contextForAudio.currentTime;
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, now);
+  oscillator.frequency.exponentialRampToValueAtTime(
+    Math.max(20, endFrequency),
+    now + duration
+  );
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.exponentialRampToValueAtTime(volume, now + 0.018);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  oscillator.connect(gain);
+  gain.connect(contextForAudio.destination);
+  oscillator.start(now);
+  oscillator.stop(now + duration + 0.02);
+}
+
+function playNoise(duration, volume = 0.025, lowpassFrequency = 900) {
+  const contextForAudio = getAudioContext();
+  if (!contextForAudio) {
+    return;
+  }
+  const frameCount = Math.ceil(contextForAudio.sampleRate * duration);
+  const buffer = contextForAudio.createBuffer(
+    1,
+    frameCount,
+    contextForAudio.sampleRate
+  );
+  const data = buffer.getChannelData(0);
+  for (let index = 0; index < frameCount; index += 1) {
+    data[index] = (Math.random() * 2 - 1) * (1 - index / frameCount);
+  }
+  const source = contextForAudio.createBufferSource();
+  const filter = contextForAudio.createBiquadFilter();
+  const gain = contextForAudio.createGain();
+  const now = contextForAudio.currentTime;
+  source.buffer = buffer;
+  filter.type = "lowpass";
+  filter.frequency.value = lowpassFrequency;
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  source.connect(filter);
+  filter.connect(gain);
+  gain.connect(contextForAudio.destination);
+  source.start(now);
+}
+
+function playGardenMusic() {
+  const notes = [220, 261.63, 329.63, 392, 329.63, 261.63];
+  const note = notes[Math.floor(audioContext.currentTime / 1.6) % notes.length];
+  playTone(note, 1.25, 0.016, "sine", note * 0.98);
+  playTone(note / 2, 1.35, 0.012, "triangle", note / 2);
+}
+
+function startGardenMusic() {
+  if (audioState.musicStarted) {
+    return;
+  }
+  const contextForAudio = getAudioContext();
+  if (!contextForAudio) {
+    return;
+  }
+  audioState.musicStarted = true;
+  playGardenMusic();
+  audioState.musicTimer = window.setInterval(playGardenMusic, 1600);
+}
+
+function playMovementSound() {
+  playNoise(0.07, 0.012, 420);
+  playTone(105, 0.08, 0.012, "triangle", 78);
+}
+
+function playJumpSound() {
+  playTone(180, 0.23, 0.035, "sine", 420);
+  playNoise(0.12, 0.014, 650);
+}
+
+function playLandingSound() {
+  playNoise(0.16, 0.035, 500);
+  playTone(90, 0.16, 0.025, "triangle", 58);
+}
+
+function playThermalSound(operation) {
+  if (operation === "heating") {
+    playTone(180, 0.32, 0.026, "sine", 520);
+    playNoise(0.22, 0.014, 1300);
+  } else {
+    playTone(430, 0.28, 0.026, "sine", 150);
+    playNoise(0.18, 0.011, 740);
+  }
+}
+
+function playVictorySound() {
+  [392, 493.88, 587.33, 783.99].forEach((frequency, index) => {
+    window.setTimeout(
+      () => playTone(frequency, 0.5, 0.038, "sine", frequency * 1.01),
+      index * 150
+    );
+  });
+}
+
+function playFailureSound() {
+  playTone(190, 0.65, 0.055, "sawtooth", 55);
+  playNoise(0.55, 0.035, 380);
+}
+
+function playWindSound() {
+  playNoise(1.2, 0.025, 560);
+  playTone(135, 1.1, 0.016, "triangle", 95);
+}
+
+function spawnVisualEffect(x, y, color, count = 8, force = 1) {
+  for (let index = 0; index < count; index += 1) {
+    const angle = (Math.PI * 2 * index) / count + Math.random() * 0.35;
+    const speed = (30 + Math.random() * 55) * force;
+    visualEffects.push({
+      x,
+      y,
+      velocityX: Math.cos(angle) * speed,
+      velocityY: Math.sin(angle) * speed - 20,
+      life: 0.45 + Math.random() * 0.45,
+      maxLife: 0.9,
+      size: 2 + Math.random() * 4,
+      color,
+    });
+  }
+}
+
+function updateVisualEffects(deltaTime) {
+  for (let index = visualEffects.length - 1; index >= 0; index -= 1) {
+    const effect = visualEffects[index];
+    effect.life -= deltaTime;
+    if (effect.life <= 0) {
+      visualEffects.splice(index, 1);
+      continue;
+    }
+    effect.x += effect.velocityX * deltaTime;
+    effect.y += effect.velocityY * deltaTime;
+    effect.velocityY += 110 * deltaTime;
+  }
+}
+
+function drawVisualEffects() {
+  for (const effect of visualEffects) {
+    const alpha = Math.max(0, effect.life / effect.maxLife);
+    context.fillStyle = effect.color.replace(
+      "1)",
+      `${alpha})`
+    );
+    context.beginPath();
+    context.arc(effect.x, effect.y, effect.size * alpha, 0, Math.PI * 2);
+    context.fill();
+  }
 }
 
 function playLatchTone(state) {
