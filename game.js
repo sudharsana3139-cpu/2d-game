@@ -22,7 +22,10 @@ const LATCH_TEMPERATURE_TOLERANCE = 2.5;
 const LATCH_ANGLE_TOLERANCE = 2.5;
 const COUNTERWEIGHT_FAILURE_LIMIT = 3;
 
-let activeLevel = 1;
+let activeLevel =
+  new URLSearchParams(window.location.search).get("level") === "2"
+    ? 2
+    : 1;
 
 const levelOne = {
   name: "BEGINNER GARDEN",
@@ -1406,6 +1409,7 @@ function resetGame() {
   levelOne.completed = false;
   levelOne.stage = 0;
   levelOne.nextLatchIndex = 0;
+  resetCounterweightSystem();
   resetPlayer();
 }
 
@@ -1661,6 +1665,11 @@ function drawPlayer(time) {
 }
 
 function drawHud() {
+  if (activeLevel === 2) {
+    drawLevelTwoHud();
+    return;
+  }
+
   roundedRect(28, 26, 205, 58, 10, "rgba(8, 20, 24, 0.78)", "#738d7d", 1);
   context.fillStyle = "#d8c07c";
   context.font = "bold 15px Georgia";
@@ -1729,6 +1738,32 @@ function drawHud() {
   );
 }
 
+function drawLevelTwoHud() {
+  roundedRect(28, 26, 260, 58, 10, "rgba(8, 20, 24, 0.78)", "#738d7d", 1);
+  context.fillStyle = "#d8c07c";
+  context.font = "bold 15px Georgia";
+  context.textAlign = "left";
+  context.fillText("LEVEL 2 - STONE COUNTERWEIGHTS", 45, 50);
+  context.fillStyle = "rgba(220, 229, 213, 0.75)";
+  context.font = "12px Georgia";
+  context.fillText("Stand on a plate. Avoid the falling stone.", 45, 70);
+
+  roundedRect(28, 96, 260, 86, 10, "rgba(8, 20, 24, 0.78)", "#738d7d", 1);
+  context.fillStyle = "#d8c07c";
+  context.font = "bold 14px Georgia";
+  context.fillText("COUNTERWEIGHT SYSTEM", 45, 120);
+  context.fillStyle = "rgba(220, 229, 213, 0.76)";
+  context.font = "12px Georgia";
+  context.fillText("Pressure plates activate stone movement.", 45, 145);
+  context.fillText("Three impacts fail the stage.", 45, 165);
+
+  context.fillStyle = "rgba(220, 229, 213, 0.64)";
+  context.font = "14px Georgia";
+  context.textAlign = "right";
+  context.fillText("A / D  MOVE    W / SPACE  JUMP", GAME_WIDTH - 32, 48);
+  context.fillText("1: LEVEL 1    2: LEVEL 2    R: RESET", GAME_WIDTH - 32, 72);
+}
+
 function drawLevelComplete() {
   if (!levelOne.completed) {
     return;
@@ -1770,22 +1805,48 @@ function drawFailure() {
   context.fillText("PRESS R OR ENTER TO BEGIN AGAIN", 640, 424);
 }
 
+function drawCounterweightFailure() {
+  if (!levelTwo.failed) {
+    return;
+  }
+
+  context.fillStyle = "rgba(3, 10, 13, 0.78)";
+  context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  roundedRect(350, 245, 580, 230, 18, "rgba(15, 32, 31, 0.96)", "#dc846f", 2);
+  context.fillStyle = "#e2c470";
+  context.font = "bold 38px Georgia";
+  context.textAlign = "center";
+  context.fillText("COUNTERWEIGHT SYSTEM FAILED", 640, 330);
+  context.fillStyle = "#c8d2c3";
+  context.font = "20px Georgia";
+  context.fillText("The stone has reached its failure limit.", 640, 377);
+  context.fillStyle = "#d5b35c";
+  context.font = "bold 18px Georgia";
+  context.fillText("PRESS R TO RETRY LEVEL 2", 640, 424);
+}
+
 function render(time) {
   context.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   drawAtmosphere(time);
   drawDistantPagoda();
   drawJadePlatform();
   drawPit();
-  drawThermalBridge();
-  drawPuzzlePlatforms(time);
-  drawGateSwitch(time);
-  drawGate();
+  if (activeLevel === 1) {
+    drawThermalBridge();
+    drawPuzzlePlatforms(time);
+    drawGateSwitch(time);
+    drawGate();
+  } else {
+    drawCounterweightSystem(time);
+  }
   drawGardenWall();
   drawPavilion();
   drawLantern(312, 420, 0.76, 1);
   drawLantern(970, 420, 0.76, 0.9);
-  drawThermalMechanism(time);
-  drawCircuitLatches();
+  if (activeLevel === 1) {
+    drawThermalMechanism(time);
+    drawCircuitLatches();
+  }
   drawBambooCluster(155, 588, false);
   drawBambooCluster(1108, 588, true);
   drawFloweringTree(time);
@@ -1796,6 +1857,7 @@ function render(time) {
   drawHud();
   drawFailure();
   drawLevelComplete();
+  drawCounterweightFailure();
 
   context.fillStyle = "rgba(4, 13, 18, 0.18)";
   context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
@@ -1807,11 +1869,17 @@ function frame(time) {
       ? 0
       : Math.min((time - previousFrameTime) / 1000, 0.033);
   previousFrameTime = time;
-  updateBimetallicAssembly(deltaTime);
-  updateCircuitLatches(deltaTime);
-  updatePuzzlePlatforms(deltaTime);
+  if (activeLevel === 1) {
+    updateBimetallicAssembly(deltaTime);
+    updateCircuitLatches(deltaTime);
+    updatePuzzlePlatforms(deltaTime);
+  } else {
+    updateCounterweightSystem(deltaTime);
+  }
   updatePlayer(deltaTime);
-  updateLevelOne();
+  if (activeLevel === 1) {
+    updateLevelOne();
+  }
   render(time);
   window.requestAnimationFrame(frame);
 }
@@ -1835,6 +1903,14 @@ window.addEventListener("keydown", (event) => {
     input.jumpQueued = true;
   }
   if (key === "r") {
+    resetGame();
+  }
+  if (key === "1") {
+    activeLevel = 1;
+    resetGame();
+  }
+  if (key === "2") {
+    activeLevel = 2;
     resetGame();
   }
   if (key === "q") {
