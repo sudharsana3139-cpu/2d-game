@@ -374,6 +374,33 @@ function resizeCanvas() {
   context.imageSmoothingEnabled = true;
 }
 
+function rectanglesOverlap(a, b) {
+  return (
+    a.x < b.x + b.width &&
+    a.x + a.width > b.x &&
+    a.y < b.y + b.height &&
+    a.y + a.height > b.y
+  );
+}
+
+function getPlayerRect() {
+  return {
+    x: player.x,
+    y: player.y,
+    width: player.width,
+    height: player.height,
+  };
+}
+
+function getRectFromPoint(point, width, height) {
+  return {
+    x: point.x,
+    y: point.y,
+    width,
+    height,
+  };
+}
+
 function createLinearGradient(x0, y0, x1, y1, stops) {
   const gradient = context.createLinearGradient(x0, y0, x1, y1);
   for (const [position, color] of stops) {
@@ -1048,12 +1075,36 @@ function resetLevelTwoAssembly() {
 }
 
 function getStoneOverlap(stone) {
-  return (
-    player.x + player.width > stone.x &&
-    player.x < stone.x + stone.width &&
-    player.y + player.height > stone.y &&
-    player.y < stone.y + stone.height
-  );
+  return rectanglesOverlap(getPlayerRect(), stone);
+}
+
+function resolvePlayerStoneCollision(stone, previousPlayerRect) {
+  const currentPlayerRect = getPlayerRect();
+  if (!rectanglesOverlap(currentPlayerRect, stone)) {
+    return false;
+  }
+
+  const previousBottom =
+    previousPlayerRect.y + previousPlayerRect.height;
+  const previousTop = previousPlayerRect.y;
+  const stoneBottom = stone.y + stone.height;
+
+  if (previousBottom <= stone.y + 6) {
+    player.y = stone.y - player.height;
+    player.velocityY = 0;
+  } else if (previousTop >= stoneBottom - 6) {
+    player.y = stoneBottom;
+    player.velocityY = 0;
+  } else if (
+    previousPlayerRect.x + previousPlayerRect.width <= stone.x + 6
+  ) {
+    player.x = stone.x - player.width;
+    player.velocityX = 0;
+  } else {
+    player.x = stone.x + stone.width;
+    player.velocityX = 0;
+  }
+  return true;
 }
 
 function updateLevelTwoAssembly(deltaTime) {
@@ -1165,6 +1216,7 @@ function updateCounterweightSystem(deltaTime) {
   }
 
   counterweightSystem.pressurePads.forEach((pad, index) => {
+    const previousPlayerRect = getPlayerRect();
     const playerOnPad =
       player.grounded &&
       player.x + player.width > pad.x &&
@@ -1179,7 +1231,7 @@ function updateCounterweightSystem(deltaTime) {
     stone.reboundTimer = Math.max(0, stone.reboundTimer - deltaTime);
     stone.targetY =
       playerOnPad && stone.reboundTimer === 0
-        ? 390
+        ? pad.y - stone.height
         : stone.baseY;
 
     const direction = stone.targetY > stone.y ? 1 : -1;
@@ -1187,10 +1239,10 @@ function updateCounterweightSystem(deltaTime) {
     const movement = Math.min(distance, stone.speed * deltaTime);
     stone.y += direction * movement;
 
-    if (
+    const stoneHit =
       stone.hitCooldown === 0 &&
-      getStoneOverlap(stone)
-    ) {
+      resolvePlayerStoneCollision(stone, previousPlayerRect);
+    if (stoneHit) {
       counterweightSystem.damage += 1;
       stone.cracks = Math.min(3, stone.cracks + 1);
       stone.hitCooldown = 1.35;
@@ -1198,7 +1250,6 @@ function updateCounterweightSystem(deltaTime) {
       stone.targetY = stone.baseY;
       player.velocityY = -330;
       player.y -= 8;
-      player.x += player.x < stone.x ? -24 : 24;
       playLatchTone("locked");
 
       if (
@@ -1285,11 +1336,10 @@ function updateWindSystem(deltaTime) {
       token.y += 4;
     }
 
-    const playerOverlap =
-      player.x + player.width > token.x &&
-      player.x < token.x + token.width &&
-      player.y + player.height > token.y &&
-      player.y < token.y + token.height;
+    const playerOverlap = rectanglesOverlap(
+      getPlayerRect(),
+      token
+    );
     if (playerOverlap) {
       token.collected = true;
       playLatchTone("activated");
