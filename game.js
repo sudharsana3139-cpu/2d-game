@@ -1911,47 +1911,48 @@ function drawLevelTwoLatches() {
     context.textAlign = "left";
   }
 
-  function drawLevelTwoExit() {
-    const exitSwitch = levelTwo.exitSwitch;
-    const exitGate = levelTwo.exitGate;
-    const isReady =
-      levelTwo.nextLatchIndex >= levelTwoLatches.length;
-    const activeColor =
-      levelTwo.exitSwitchActive ? "#67d69b" : "#9e674b";
+}
 
-    context.save();
-    context.translate(exitSwitch.x, exitSwitch.y);
-    roundedRect(0, 0, 42, 54, 8, "#17352f", "#d2ad57", 2);
-    circle(21, 27, 11, activeColor, "#d8c17a", 2);
-    context.fillStyle = levelTwo.exitSwitchActive
-      ? "#d7f1c8"
-      : "#e0a078";
-    context.fillRect(17, 17, 8, 20);
-    context.fillStyle = "#d7b45a";
-    context.font = "bold 9px Georgia";
-    context.textAlign = "center";
-    context.fillText(isReady ? "EXIT" : "LOCKED", 21, 68);
-    context.restore();
+function drawLevelTwoExit() {
+  const exitSwitch = levelTwo.exitSwitch;
+  const exitGate = levelTwo.exitGate;
+  const isReady =
+    levelTwo.nextLatchIndex >= levelTwoLatches.length;
+  const activeColor =
+    levelTwo.exitSwitchActive ? "#67d69b" : "#9e674b";
 
-    if (exitGate.open) {
-      context.fillStyle = "rgba(224, 195, 104, 0.42)";
-      context.fillRect(exitGate.x, exitGate.y + exitGate.height - 5, exitGate.width, 5);
-      context.fillStyle = "#69d69b";
-      context.fillRect(exitGate.x, exitGate.y + exitGate.height - 8, exitGate.width, 3);
-    } else {
-      context.fillStyle = "#1d3b37";
-      context.fillRect(exitGate.x, exitGate.y, exitGate.width, exitGate.height);
-      context.strokeStyle = "#d7b45a";
-      context.lineWidth = 3;
-      for (let x = exitGate.x + 5; x < exitGate.x + exitGate.width; x += 8) {
-        line(x, exitGate.y + 4, x, exitGate.y + exitGate.height - 4);
-      }
+  context.save();
+  context.translate(exitSwitch.x, exitSwitch.y);
+  roundedRect(0, 0, 42, 54, 8, "#17352f", "#d2ad57", 2);
+  circle(21, 27, 11, activeColor, "#d8c17a", 2);
+  context.fillStyle = levelTwo.exitSwitchActive
+    ? "#d7f1c8"
+    : "#e0a078";
+  context.fillRect(17, 17, 8, 20);
+  context.fillStyle = "#d7b45a";
+  context.font = "bold 9px Georgia";
+  context.textAlign = "center";
+  context.fillText(isReady ? "EXIT" : "LOCKED", 21, 68);
+  context.restore();
+
+  if (exitGate.open) {
+    context.fillStyle = "rgba(224, 195, 104, 0.42)";
+    context.fillRect(exitGate.x, exitGate.y + exitGate.height - 5, exitGate.width, 5);
+    context.fillStyle = "#69d69b";
+    context.fillRect(exitGate.x, exitGate.y + exitGate.height - 8, exitGate.width, 3);
+  } else {
+    context.fillStyle = "#1d3b37";
+    context.fillRect(exitGate.x, exitGate.y, exitGate.width, exitGate.height);
+    context.strokeStyle = "#d7b45a";
+    context.lineWidth = 3;
+    for (let x = exitGate.x + 5; x < exitGate.x + exitGate.width; x += 8) {
+      line(x, exitGate.y + 4, x, exitGate.y + exitGate.height - 4);
     }
-    context.fillStyle = "#d7b45a";
-    context.font = "bold 10px Georgia";
-    context.textAlign = "center";
-    context.fillText("FINAL EXIT", exitGate.x + exitGate.width / 2, exitGate.y - 14);
   }
+  context.fillStyle = "#d7b45a";
+  context.font = "bold 10px Georgia";
+  context.textAlign = "center";
+  context.fillText("FINAL EXIT", exitGate.x + exitGate.width / 2, exitGate.y - 14);
 }
 
 function drawWindSystem(time) {
