@@ -67,9 +67,19 @@ const levelTwo = {
 };
 
 const interfaceState = {
+  state: "menu",
+  previousState: "menu",
   paused: false,
   pauseButton: { x: 1078, y: 26, width: 76, height: 38 },
   restartButton: { x: 1164, y: 26, width: 86, height: 38 },
+};
+
+const menuButtons = {
+  play: { x: 480, y: 365, width: 320, height: 54 },
+  levels: { x: 480, y: 435, width: 320, height: 54 },
+  levelOne: { x: 390, y: 410, width: 220, height: 58 },
+  levelTwo: { x: 670, y: 410, width: 220, height: 58 },
+  back: { x: 520, y: 510, width: 240, height: 54 },
 };
 
 const levelTwoAssembly = {
@@ -1230,6 +1240,7 @@ function updateLevelOne() {
   } else {
     levelOne.stage = 5;
     levelOne.completed = true;
+    interfaceState.state = "level-completed";
   }
 }
 
@@ -1420,12 +1431,14 @@ function updateLevelTwoProgression(deltaTime) {
   } else {
     levelTwo.stage = 6;
     levelTwo.completed = true;
+    interfaceState.state = "victory";
   }
 
   levelTwo.timeRemaining -= deltaTime;
   if (levelTwo.timeRemaining <= 0) {
     levelTwo.timeRemaining = 0;
     levelTwo.failed = true;
+    interfaceState.state = "game-over";
     levelTwo.failureReason =
       "The decision window expired.";
   }
@@ -1506,6 +1519,7 @@ function updateCounterweightSystem(deltaTime) {
         counterweightSystem.failureLimit
       ) {
         levelTwo.failed = true;
+        interfaceState.state = "game-over";
         levelTwo.failureReason =
           "The counterweight system reached its failure limit.";
         player.velocityX = 0;
@@ -2480,6 +2494,7 @@ function resetGame() {
   levelOne.stage = 0;
   levelOne.nextLatchIndex = 0;
   interfaceState.paused = false;
+  interfaceState.state = "playing";
   resetCounterweightSystem();
   resetLevelTwoAssembly();
   resetPlayer();
@@ -2545,6 +2560,7 @@ function loseHealth() {
   if (player.health <= 0) {
     player.health = 0;
     player.failed = true;
+    interfaceState.state = "game-over";
     player.state = "dead";
     player.velocityX = 0;
     player.velocityY = 0;
@@ -2794,6 +2810,9 @@ function drawPlayer(time) {
 }
 
 function drawHud() {
+  if (interfaceState.state !== "playing") {
+    return;
+  }
   drawPolishedHud();
   return;
 
@@ -3076,6 +3095,86 @@ function drawPauseOverlay() {
   if (!interfaceState.paused) {
     return;
   }
+
+  function drawMenuOverlay() {
+    if (interfaceState.state !== "menu") {
+      return;
+    }
+    context.fillStyle = "rgba(3, 10, 13, 0.78)";
+    context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    roundedRect(335, 155, 610, 410, 22, "rgba(15, 32, 31, 0.97)", "#c9a95a", 2);
+    context.fillStyle = "#e2c470";
+    context.font = "bold 46px Georgia";
+    context.textAlign = "center";
+    context.fillText("IMPERIAL JADE TERRACE", 640, 245);
+    context.fillStyle = "#c8d2c3";
+    context.font = "20px Georgia";
+    context.fillText("Master thermal circuits across two garden levels.", 640, 292);
+    context.fillStyle = "rgba(220, 229, 213, 0.72)";
+    context.font = "15px Georgia";
+    context.fillText("A / D or arrows: move    W / Space: jump", 640, 330);
+    context.fillText("H / C: heat / cool    X: select strip", 640, 355);
+    drawInterfaceButton(menuButtons.play, "PLAY LEVEL 1", "#78b891");
+    drawInterfaceButton(menuButtons.levels, "LEVEL SELECT", "#d7b45a");
+  }
+
+  function drawLevelSelectionOverlay() {
+    if (interfaceState.state !== "level-selection") {
+      return;
+    }
+    context.fillStyle = "rgba(3, 10, 13, 0.78)";
+    context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    roundedRect(290, 155, 700, 410, 22, "rgba(15, 32, 31, 0.97)", "#c9a95a", 2);
+    context.fillStyle = "#e2c470";
+    context.font = "bold 38px Georgia";
+    context.textAlign = "center";
+    context.fillText("SELECT A GARDEN LEVEL", 640, 238);
+    context.fillStyle = "#c8d2c3";
+    context.font = "16px Georgia";
+    context.fillText("Level 1 teaches thermal control.", 500, 385);
+    context.fillText("Level 2 combines all mechanics.", 780, 385);
+    drawInterfaceButton(menuButtons.levelOne, "LEVEL 1", "#78b891");
+    drawInterfaceButton(menuButtons.levelTwo, "LEVEL 2", "#d7b45a");
+    drawInterfaceButton(menuButtons.back, "BACK", "#9cae9f");
+  }
+
+  function drawVictoryOverlay() {
+    if (interfaceState.state !== "victory") {
+      return;
+    }
+    context.fillStyle = "rgba(3, 10, 13, 0.78)";
+    context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    roundedRect(350, 245, 580, 230, 18, "rgba(15, 32, 31, 0.96)", "#c9a95a", 2);
+    context.fillStyle = "#e2c470";
+    context.font = "bold 38px Georgia";
+    context.textAlign = "center";
+    context.fillText("VICTORY", 640, 330);
+    context.fillStyle = "#c8d2c3";
+    context.font = "20px Georgia";
+    context.fillText("Both imperial gardens are restored.", 640, 377);
+    context.fillStyle = "#d5b35c";
+    context.font = "bold 18px Georgia";
+    context.fillText("PRESS R OR ENTER FOR MAIN MENU", 640, 424);
+  }
+
+  function drawGameOverOverlay() {
+    if (interfaceState.state !== "game-over") {
+      return;
+    }
+    context.fillStyle = "rgba(3, 10, 13, 0.78)";
+    context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    roundedRect(350, 245, 580, 230, 18, "rgba(15, 32, 31, 0.96)", "#dc846f", 2);
+    context.fillStyle = "#e2c470";
+    context.font = "bold 38px Georgia";
+    context.textAlign = "center";
+    context.fillText("GAME OVER", 640, 330);
+    context.fillStyle = "#c8d2c3";
+    context.font = "20px Georgia";
+    context.fillText("The garden challenge has failed.", 640, 377);
+    context.fillStyle = "#d5b35c";
+    context.font = "bold 18px Georgia";
+    context.fillText("PRESS R TO RESTART    ENTER FOR MENU", 640, 424);
+  }
   context.fillStyle = "rgba(3, 10, 13, 0.72)";
   context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   roundedRect(430, 280, 420, 160, 18, "rgba(15, 32, 31, 0.96)", "#c9a95a", 2);
@@ -3268,6 +3367,10 @@ function render(time) {
   drawCounterweightFailure();
   drawLevelTwoComplete();
   drawPauseOverlay();
+  drawMenuOverlay();
+  drawLevelSelectionOverlay();
+  drawVictoryOverlay();
+  drawGameOverOverlay();
 
   context.fillStyle = "rgba(4, 13, 18, 0.18)";
   context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
@@ -3281,6 +3384,20 @@ function frame(time) {
   previousFrameTime = time;
   updateVisualEffects(deltaTime);
   updateAudioEffects();
+  if (interfaceState.state === "menu" || interfaceState.state === "level-selection") {
+    render(time);
+    window.requestAnimationFrame(frame);
+    return;
+  }
+  if (
+    interfaceState.state === "level-completed" ||
+    interfaceState.state === "game-over" ||
+    interfaceState.state === "victory"
+  ) {
+    render(time);
+    window.requestAnimationFrame(frame);
+    return;
+  }
   if (interfaceState.paused) {
     render(time);
     window.requestAnimationFrame(frame);
@@ -3312,6 +3429,37 @@ window.addEventListener("resize", resizeCanvas);
 window.addEventListener("keydown", (event) => {
   startGardenMusic();
   const key = event.key.toLowerCase();
+  if (interfaceState.state === "menu") {
+    if (key === "enter") {
+      activeLevel = 1;
+      resetGame();
+    }
+    return;
+  }
+  if (interfaceState.state === "level-selection") {
+    if (key === "1") {
+      activeLevel = 1;
+      resetGame();
+    } else if (key === "2") {
+      activeLevel = 2;
+      resetGame();
+    } else if (key === "escape") {
+      interfaceState.state = "menu";
+    }
+    return;
+  }
+  if (
+    interfaceState.state === "level-completed" ||
+    interfaceState.state === "game-over" ||
+    interfaceState.state === "victory"
+  ) {
+    if (key === "r") {
+      resetGame();
+    } else if (key === "enter") {
+      interfaceState.state = "menu";
+    }
+    return;
+  }
   if (["arrowleft", "arrowright", "arrowup", "a", "d", "w", " "].includes(key)) {
     event.preventDefault();
   }
