@@ -933,88 +933,6 @@ function updateCounterweightSystem(deltaTime) {
     return;
   }
 
-  function updateWindSystem(deltaTime) {
-    if (activeLevel !== 2 || levelTwo.failed) {
-      return;
-    }
-
-    windSystem.elapsed += deltaTime;
-    if (
-      !windSystem.gustActive &&
-      windSystem.elapsed >= windSystem.nextGust
-    ) {
-      windSystem.gustActive = true;
-      windSystem.gustTime = 0;
-      windSystem.direction = windSystem.direction * -1;
-    }
-
-    if (windSystem.gustActive) {
-      windSystem.gustTime += deltaTime;
-      const fadeIn = Math.min(1, windSystem.gustTime / 0.45);
-      const fadeOut = Math.min(
-        1,
-        (WIND_GUST_DURATION - windSystem.gustTime) / 0.65
-      );
-      windSystem.strength =
-        Math.max(0, Math.min(fadeIn, fadeOut)) * 190;
-      if (windSystem.gustTime >= WIND_GUST_DURATION) {
-        windSystem.gustActive = false;
-        windSystem.strength = 0;
-        windSystem.nextGust =
-          windSystem.elapsed + WIND_GUST_INTERVAL;
-      }
-    }
-
-    for (let index = 0; index < windTokens.length; index += 1) {
-      const token = windTokens[index];
-      if (token.collected) {
-        continue;
-      }
-
-      token.velocityX +=
-        windSystem.direction * windSystem.strength * deltaTime;
-      token.velocityX *= Math.pow(0.985, deltaTime * 60);
-      token.x += token.velocityX * deltaTime;
-      token.x = Math.max(680, Math.min(1190, token.x));
-
-      const ledge = windLedges[index];
-      const previousBottom = token.y + token.height;
-      token.velocityY += 540 * deltaTime;
-      token.y += token.velocityY * deltaTime;
-      const currentBottom = token.y + token.height;
-      const horizontalOverlap =
-        token.x + token.width > ledge.x &&
-        token.x < ledge.x + ledge.width;
-      if (
-        horizontalOverlap &&
-        token.velocityY >= 0 &&
-        previousBottom <= ledge.y + 5 &&
-        currentBottom >= ledge.y
-      ) {
-        token.y = ledge.y - token.height;
-        token.velocityY = 0;
-      }
-
-      if (ledge.guarded && token.x + token.width > ledge.guardX) {
-        token.x = ledge.guardX - token.width;
-        token.velocityX *= -0.25;
-      }
-      if (!ledge.guarded && token.x > ledge.x + ledge.width) {
-        token.y += 4;
-      }
-
-      const playerOverlap =
-        player.x + player.width > token.x &&
-        player.x < token.x + token.width &&
-        player.y + player.height > token.y &&
-        player.y < token.y + token.height;
-      if (playerOverlap) {
-        token.collected = true;
-        playLatchTone("activated");
-      }
-    }
-  }
-
   counterweightSystem.pressurePads.forEach((pad, index) => {
     const playerOnPad =
       player.grounded &&
@@ -1062,6 +980,88 @@ function updateCounterweightSystem(deltaTime) {
       }
     }
   });
+}
+
+function updateWindSystem(deltaTime) {
+  if (activeLevel !== 2 || levelTwo.failed) {
+    return;
+  }
+
+  windSystem.elapsed += deltaTime;
+  if (
+    !windSystem.gustActive &&
+    windSystem.elapsed >= windSystem.nextGust
+  ) {
+    windSystem.gustActive = true;
+    windSystem.gustTime = 0;
+    windSystem.direction = windSystem.direction * -1;
+  }
+
+  if (windSystem.gustActive) {
+    windSystem.gustTime += deltaTime;
+    const fadeIn = Math.min(1, windSystem.gustTime / 0.45);
+    const fadeOut = Math.min(
+      1,
+      (WIND_GUST_DURATION - windSystem.gustTime) / 0.65
+    );
+    windSystem.strength =
+      Math.max(0, Math.min(fadeIn, fadeOut)) * 190;
+    if (windSystem.gustTime >= WIND_GUST_DURATION) {
+      windSystem.gustActive = false;
+      windSystem.strength = 0;
+      windSystem.nextGust =
+        windSystem.elapsed + WIND_GUST_INTERVAL;
+    }
+  }
+
+  for (let index = 0; index < windTokens.length; index += 1) {
+    const token = windTokens[index];
+    if (token.collected) {
+      continue;
+    }
+
+    token.velocityX +=
+      windSystem.direction * windSystem.strength * deltaTime;
+    token.velocityX *= Math.pow(0.985, deltaTime * 60);
+    token.x += token.velocityX * deltaTime;
+    token.x = Math.max(680, Math.min(1190, token.x));
+
+    const ledge = windLedges[index];
+    const previousBottom = token.y + token.height;
+    token.velocityY += 540 * deltaTime;
+    token.y += token.velocityY * deltaTime;
+    const currentBottom = token.y + token.height;
+    const horizontalOverlap =
+      token.x + token.width > ledge.x &&
+      token.x < ledge.x + ledge.width;
+    if (
+      horizontalOverlap &&
+      token.velocityY >= 0 &&
+      previousBottom <= ledge.y + 5 &&
+      currentBottom >= ledge.y
+    ) {
+      token.y = ledge.y - token.height;
+      token.velocityY = 0;
+    }
+
+    if (ledge.guarded && token.x + token.width > ledge.guardX) {
+      token.x = ledge.guardX - token.width;
+      token.velocityX *= -0.25;
+    }
+    if (!ledge.guarded && token.x > ledge.x + ledge.width) {
+      token.y += 4;
+    }
+
+    const playerOverlap =
+      player.x + player.width > token.x &&
+      player.x < token.x + token.width &&
+      player.y + player.height > token.y &&
+      player.y < token.y + token.height;
+    if (playerOverlap) {
+      token.collected = true;
+      playLatchTone("activated");
+    }
+  }
 }
 
 function attemptLatchActivation() {
