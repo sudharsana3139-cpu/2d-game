@@ -18,6 +18,21 @@ const platforms = [
   { x: 690, y: 486, width: 590, height: 234 },
 ];
 
+const thermalBridge = {
+  x: 550,
+  y: 486,
+  width: 140,
+  height: 234,
+  active: false,
+};
+
+const thermalMechanism = {
+  x: 508,
+  y: 432,
+  width: 42,
+  height: 54,
+};
+
 const input = {
   left: false,
   right: false,
@@ -544,6 +559,56 @@ function drawPit() {
   line(558, 674, 682, 674);
 }
 
+function drawThermalMechanism(time) {
+  const pulse = 0.5 + Math.sin(time * 0.004) * 0.5;
+  context.save();
+  context.translate(thermalMechanism.x, thermalMechanism.y);
+
+  const glow = createRadialGradient(21, 25, 3, 21, 25, 46, [
+    [0, `rgba(235, 191, 90, ${0.24 + pulse * 0.14})`],
+    [1, "rgba(235, 191, 90, 0)"],
+  ]);
+  context.fillStyle = glow;
+  context.fillRect(-25, -21, 92, 92);
+
+  roundedRect(0, 0, 42, 54, 8, "#173b36", "#d3ad56", 2);
+  roundedRect(8, 10, 26, 34, 5, "#0a1d20", "#7e9b83", 1);
+  context.strokeStyle = thermalBridge.active ? "#f2d271" : "#9b7137";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(13, 38);
+  context.lineTo(13, 18);
+  context.lineTo(21, 12);
+  context.lineTo(29, 18);
+  context.lineTo(29, 38);
+  context.stroke();
+  circle(21, 25, 5, thermalBridge.active ? "#f2d271" : "#7b5631");
+  context.restore();
+}
+
+function drawThermalBridge() {
+  if (!thermalBridge.active) {
+    return;
+  }
+
+  context.fillStyle = createLinearGradient(550, 486, 690, 486, [
+    [0, "#8c6736"],
+    [0.2, "#d4ad55"],
+    [0.5, "#f2d270"],
+    [0.8, "#d4ad55"],
+    [1, "#8c6736"],
+  ]);
+  context.fillRect(550, 482, 140, 8);
+  context.fillStyle = "rgba(250, 220, 133, 0.3)";
+  context.fillRect(558, 483, 124, 2);
+
+  context.strokeStyle = "rgba(246, 204, 104, 0.62)";
+  context.lineWidth = 2;
+  for (let x = 568; x < 682; x += 24) {
+    line(x, 489, x + 12, 489);
+  }
+}
+
 function resetPlayer() {
   player.x = PLAYER_SPAWN_X;
   player.y = PLAYER_SPAWN_Y;
@@ -559,6 +624,7 @@ function resetPlayer() {
 
 function resetGame() {
   player.health = 3;
+  thermalBridge.active = false;
   resetPlayer();
 }
 
@@ -576,7 +642,10 @@ function loseHealth() {
 }
 
 function isOverlappingPlatform(previousBottom, currentBottom) {
-  return platforms.some((platform) => {
+  const activePlatforms = thermalBridge.active
+    ? [...platforms, thermalBridge]
+    : platforms;
+  return activePlatforms.some((platform) => {
     const horizontalOverlap =
       player.x + player.width > platform.x &&
       player.x < platform.x + platform.width;
@@ -623,7 +692,10 @@ function updatePlayer(deltaTime) {
   player.grounded = false;
 
   if (player.velocityY >= 0 && isOverlappingPlatform(previousBottom, currentBottom)) {
-    const landingPlatform = platforms.find((platform) => {
+    const activePlatforms = thermalBridge.active
+      ? [...platforms, thermalBridge]
+      : platforms;
+    const landingPlatform = activePlatforms.find((platform) => {
       const horizontalOverlap =
         player.x + player.width > platform.x &&
         player.x < platform.x + platform.width;
@@ -779,6 +851,9 @@ function drawHud() {
   context.font = "14px Georgia";
   context.textAlign = "right";
   context.fillText("A / D  MOVE    W / SPACE  JUMP", GAME_WIDTH - 32, 48);
+  context.fillStyle = "rgba(220, 229, 213, 0.64)";
+  context.font = "14px Georgia";
+  context.fillText("MOUSE: ACTIVATE THERMAL BRIDGE", GAME_WIDTH - 32, 72);
 }
 
 function drawFailure() {
@@ -808,10 +883,12 @@ function render(time) {
   drawDistantPagoda();
   drawJadePlatform();
   drawPit();
+  drawThermalBridge();
   drawGardenWall();
   drawPavilion();
   drawLantern(312, 420, 0.76, 1);
   drawLantern(970, 420, 0.76, 0.9);
+  drawThermalMechanism(time);
   drawBambooCluster(155, 588, false);
   drawBambooCluster(1108, 588, true);
   drawFloweringTree(time);
@@ -854,7 +931,10 @@ window.addEventListener("keydown", (event) => {
   ) {
     input.jumpQueued = true;
   }
-  if ((key === "r" || key === "enter") && player.failed) {
+  if (key === "r") {
+    resetGame();
+  }
+  if (key === "enter" && player.failed) {
     resetGame();
   }
 });
@@ -869,8 +949,39 @@ window.addEventListener("keyup", (event) => {
   }
 });
 
+function getCanvasPoint(event) {
+  const bounds = canvas.getBoundingClientRect();
+  return {
+    x: ((event.clientX - bounds.left) / bounds.width) * GAME_WIDTH,
+    y: ((event.clientY - bounds.top) / bounds.height) * GAME_HEIGHT,
+  };
+}
+
+function isPointerOnThermalMechanism(event) {
+  const point = getCanvasPoint(event);
+  return (
+    point.x >= thermalMechanism.x &&
+    point.x <= thermalMechanism.x + thermalMechanism.width &&
+    point.y >= thermalMechanism.y &&
+    point.y <= thermalMechanism.y + thermalMechanism.height
+  );
+}
+
+canvas.addEventListener("pointermove", (event) => {
+  canvas.style.cursor = isPointerOnThermalMechanism(event)
+    ? "pointer"
+    : "default";
+});
+
 canvas.addEventListener("pointerdown", (event) => {
   canvas.setPointerCapture(event.pointerId);
+  if (event.pointerType === "mouse") {
+    if (isPointerOnThermalMechanism(event)) {
+      thermalBridge.active = !thermalBridge.active;
+    }
+    return;
+  }
+
   const bounds = canvas.getBoundingClientRect();
   const relativeY = (event.clientY - bounds.top) / bounds.height;
   if (relativeY < 0.34) {
