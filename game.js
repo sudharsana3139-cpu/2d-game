@@ -627,90 +627,6 @@ function updateTemperatureSystem(deltaTime) {
     operation = thermalControl.mode;
   }
 
-  function getAudioContext() {
-    const AudioContextClass =
-      window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) {
-      return null;
-    }
-    if (!audioContext) {
-      audioContext = new AudioContextClass();
-    }
-    if (audioContext.state === "suspended") {
-      audioContext.resume();
-    }
-    return audioContext;
-  }
-
-  function playLatchTone(state) {
-    const contextForAudio = getAudioContext();
-    if (!contextForAudio) {
-      return;
-    }
-
-    const oscillator = contextForAudio.createOscillator();
-    const gain = contextForAudio.createGain();
-    const now = contextForAudio.currentTime;
-    const isActivated = state === "activated";
-
-    oscillator.type = isActivated ? "sine" : "square";
-    oscillator.frequency.setValueAtTime(isActivated ? 340 : 110, now);
-    oscillator.frequency.exponentialRampToValueAtTime(
-      isActivated ? 760 : 72,
-      now + 0.18
-    );
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.exponentialRampToValueAtTime(
-      isActivated ? 0.075 : 0.045,
-      now + 0.025
-    );
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-
-    oscillator.connect(gain);
-    gain.connect(contextForAudio.destination);
-    oscillator.start(now);
-    oscillator.stop(now + 0.24);
-  }
-
-  function updateCircuitLatches(deltaTime) {
-    const currentTemperature =
-      bimetallicAssembly.temperatureA;
-    const currentAngle = bimetallicAssembly.bend;
-
-    for (const latch of circuitLatches) {
-      const temperatureReached =
-        Math.abs(currentTemperature - latch.targetTemperature) <=
-        LATCH_TEMPERATURE_TOLERANCE;
-      const angleReached =
-        Math.abs(currentAngle - latch.targetAngle) <=
-        LATCH_ANGLE_TOLERANCE;
-
-      if (!latch.activated && temperatureReached && angleReached) {
-        latch.activated = true;
-        latch.feedback = 1;
-        playLatchTone("activated");
-      }
-      latch.feedback = Math.max(0, latch.feedback - deltaTime * 2.2);
-    }
-  }
-
-  function attemptLatchActivation() {
-    const currentTemperature =
-      bimetallicAssembly.temperatureA;
-    const currentAngle = bimetallicAssembly.bend;
-    const hasMatchingLatch = circuitLatches.some((latch) => {
-      return (
-        Math.abs(currentTemperature - latch.targetTemperature) <=
-          LATCH_TEMPERATURE_TOLERANCE &&
-        Math.abs(currentAngle - latch.targetAngle) <=
-          LATCH_ANGLE_TOLERANCE
-      );
-    });
-    if (!hasMatchingLatch) {
-      playLatchTone("locked");
-    }
-  }
-
   if (operation === "heating") {
     bimetallicAssembly.temperatureA = clampTemperature(
       bimetallicAssembly.temperatureA +
@@ -721,6 +637,90 @@ function updateTemperatureSystem(deltaTime) {
       bimetallicAssembly.temperatureA -
         COOLING_RATE * deltaTime
     );
+  }
+}
+
+function getAudioContext() {
+  const AudioContextClass =
+    window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) {
+    return null;
+  }
+  if (!audioContext) {
+    audioContext = new AudioContextClass();
+  }
+  if (audioContext.state === "suspended") {
+    audioContext.resume();
+  }
+  return audioContext;
+}
+
+function playLatchTone(state) {
+  const contextForAudio = getAudioContext();
+  if (!contextForAudio) {
+    return;
+  }
+
+  const oscillator = contextForAudio.createOscillator();
+  const gain = contextForAudio.createGain();
+  const now = contextForAudio.currentTime;
+  const isActivated = state === "activated";
+
+  oscillator.type = isActivated ? "sine" : "square";
+  oscillator.frequency.setValueAtTime(isActivated ? 340 : 110, now);
+  oscillator.frequency.exponentialRampToValueAtTime(
+    isActivated ? 760 : 72,
+    now + 0.18
+  );
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.exponentialRampToValueAtTime(
+    isActivated ? 0.075 : 0.045,
+    now + 0.025
+  );
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+  oscillator.connect(gain);
+  gain.connect(contextForAudio.destination);
+  oscillator.start(now);
+  oscillator.stop(now + 0.24);
+}
+
+function updateCircuitLatches(deltaTime) {
+  const currentTemperature =
+    bimetallicAssembly.temperatureA;
+  const currentAngle = bimetallicAssembly.bend;
+
+  for (const latch of circuitLatches) {
+    const temperatureReached =
+      Math.abs(currentTemperature - latch.targetTemperature) <=
+      LATCH_TEMPERATURE_TOLERANCE;
+    const angleReached =
+      Math.abs(currentAngle - latch.targetAngle) <=
+      LATCH_ANGLE_TOLERANCE;
+
+    if (!latch.activated && temperatureReached && angleReached) {
+      latch.activated = true;
+      latch.feedback = 1;
+      playLatchTone("activated");
+    }
+    latch.feedback = Math.max(0, latch.feedback - deltaTime * 2.2);
+  }
+}
+
+function attemptLatchActivation() {
+  const currentTemperature =
+    bimetallicAssembly.temperatureA;
+  const currentAngle = bimetallicAssembly.bend;
+  const hasMatchingLatch = circuitLatches.some((latch) => {
+    return (
+      Math.abs(currentTemperature - latch.targetTemperature) <=
+        LATCH_TEMPERATURE_TOLERANCE &&
+      Math.abs(currentAngle - latch.targetAngle) <=
+        LATCH_ANGLE_TOLERANCE
+    );
+  });
+  if (!hasMatchingLatch) {
+    playLatchTone("locked");
   }
 }
 
