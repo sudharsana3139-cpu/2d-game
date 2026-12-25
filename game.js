@@ -21,6 +21,13 @@ const MAX_BEND_ANGLE = 45;
 const LATCH_TEMPERATURE_TOLERANCE = 2.5;
 const LATCH_ANGLE_TOLERANCE = 2.5;
 
+const levelOne = {
+  name: "BEGINNER GARDEN",
+  objective: "Learn temperature, bending, and circuit control.",
+  completed: false,
+  stage: 0,
+};
+
 const platforms = [
   { x: 0, y: 486, width: 550, height: 234 },
   { x: 690, y: 486, width: 590, height: 234 },
@@ -743,6 +750,27 @@ function updateCircuitLatches(deltaTime) {
   }
 }
 
+function updateLevelOne() {
+  const activatedCount = circuitLatches.filter(
+    (latch) => latch.activated
+  ).length;
+
+  if (activatedCount === 0) {
+    levelOne.stage = 0;
+  } else if (activatedCount === 1) {
+    levelOne.stage = 1;
+  } else if (activatedCount === 2) {
+    levelOne.stage = 2;
+  } else if (!puzzleState.gateSwitch.active) {
+    levelOne.stage = 3;
+  } else if (player.x < puzzleState.gate.x + puzzleState.gate.width) {
+    levelOne.stage = 4;
+  } else {
+    levelOne.stage = 5;
+    levelOne.completed = true;
+  }
+}
+
 function updatePuzzlePlatforms(deltaTime) {
   const emberLatch = circuitLatches[0];
   const jadeLatch = circuitLatches[1];
@@ -1113,6 +1141,8 @@ function resetGame() {
   puzzleState.movablePlatform.targetY = 410;
   puzzleState.gateSwitch.active = false;
   puzzleState.gate.open = false;
+  levelOne.completed = false;
+  levelOne.stage = 0;
   resetPlayer();
 }
 
@@ -1380,6 +1410,64 @@ function drawHud() {
   context.fillText("Q / E OR WHEEL: ADJUST STRIP ANGLE", GAME_WIDTH - 32, 96);
   context.fillText("H / C: HEAT / COOL CURRENT NODE", GAME_WIDTH - 32, 120);
   context.fillText("G / MOUSE: TOGGLE GATE SWITCH", GAME_WIDTH - 32, 144);
+
+  roundedRect(
+    28,
+    96,
+    260,
+    108,
+    10,
+    "rgba(8, 20, 24, 0.78)",
+    "#738d7d",
+    1
+  );
+  context.fillStyle = "#d8c07c";
+  context.font = "bold 14px Georgia";
+  context.textAlign = "left";
+  context.fillText("LEVEL 1 - BEGINNER GARDEN", 45, 120);
+  context.fillStyle = "rgba(220, 229, 213, 0.76)";
+  context.font = "12px Georgia";
+
+  const tutorialSteps = [
+    "1. Heat or cool the jade node.",
+    "2. Match a latch temperature and bend.",
+    "3. Activate the Sun circuit latch.",
+    "4. Toggle G to open the garden gate.",
+    "5. Cross the garden gate.",
+    "LEVEL COMPLETE",
+  ];
+  context.fillText(
+    tutorialSteps[levelOne.stage],
+    45,
+    145
+  );
+  context.fillStyle = "#d7b45a";
+  context.font = "bold 11px Georgia";
+  context.fillText(
+    `${circuitLatches.filter((latch) => latch.activated).length}/3 LATCHES`,
+    45,
+    175
+  );
+}
+
+function drawLevelComplete() {
+  if (!levelOne.completed) {
+    return;
+  }
+
+  context.fillStyle = "rgba(3, 10, 13, 0.72)";
+  context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  roundedRect(360, 250, 560, 220, 18, "rgba(15, 32, 31, 0.96)", "#c9a95a", 2);
+  context.fillStyle = "#e2c470";
+  context.font = "bold 36px Georgia";
+  context.textAlign = "center";
+  context.fillText("BEGINNER GARDEN COMPLETE", 640, 330);
+  context.fillStyle = "#c8d2c3";
+  context.font = "20px Georgia";
+  context.fillText("Temperature and circuit control mastered.", 640, 378);
+  context.fillStyle = "#d5b35c";
+  context.font = "bold 18px Georgia";
+  context.fillText("PRESS R TO REPLAY LEVEL 1", 640, 426);
 }
 
 function drawFailure() {
@@ -1427,6 +1515,7 @@ function render(time) {
   drawPlayer(time);
   drawHud();
   drawFailure();
+  drawLevelComplete();
 
   context.fillStyle = "rgba(4, 13, 18, 0.18)";
   context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
@@ -1442,6 +1531,7 @@ function frame(time) {
   updateCircuitLatches(deltaTime);
   updatePuzzlePlatforms(deltaTime);
   updatePlayer(deltaTime);
+  updateLevelOne();
   render(time);
   window.requestAnimationFrame(frame);
 }
