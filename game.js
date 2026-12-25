@@ -20,6 +20,9 @@ const BEND_PER_TEMPERATURE_DEGREE = 1.15;
 const MAX_BEND_ANGLE = 45;
 const LATCH_TEMPERATURE_TOLERANCE = 2.5;
 const LATCH_ANGLE_TOLERANCE = 2.5;
+const COUNTERWEIGHT_FAILURE_LIMIT = 3;
+
+let activeLevel = 1;
 
 const levelOne = {
   name: "BEGINNER GARDEN",
@@ -27,6 +30,46 @@ const levelOne = {
   completed: false,
   stage: 0,
   nextLatchIndex: 0,
+};
+
+const levelTwo = {
+  name: "STONE COUNTERWEIGHTS",
+  failed: false,
+};
+
+const counterweightSystem = {
+  damage: 0,
+  failureLimit: COUNTERWEIGHT_FAILURE_LIMIT,
+  stones: [
+    {
+      x: 770,
+      y: 240,
+      baseY: 240,
+      targetY: 240,
+      width: 78,
+      height: 82,
+      speed: 150,
+      cracks: 0,
+      hitCooldown: 0,
+      reboundTimer: 0,
+    },
+    {
+      x: 940,
+      y: 240,
+      baseY: 240,
+      targetY: 240,
+      width: 78,
+      height: 82,
+      speed: 135,
+      cracks: 0,
+      hitCooldown: 0,
+      reboundTimer: 0,
+    },
+  ],
+  pressurePads: [
+    { x: 760, y: 486, width: 98, height: 16, pressure: 0 },
+    { x: 930, y: 486, width: 98, height: 16, pressure: 0 },
+  ],
 };
 
 const platforms = [
@@ -786,6 +829,84 @@ function updatePuzzlePlatforms(deltaTime) {
     Math.min(1, deltaTime * 4);
   puzzleState.gate.open =
     puzzleState.gateSwitch.active && sunLatch.activated;
+}
+
+function resetCounterweightSystem() {
+  counterweightSystem.damage = 0;
+  levelTwo.failed = false;
+  for (const stone of counterweightSystem.stones) {
+    stone.y = stone.baseY;
+    stone.targetY = stone.baseY;
+    stone.cracks = 0;
+    stone.hitCooldown = 0;
+    stone.reboundTimer = 0;
+  }
+  for (const pad of counterweightSystem.pressurePads) {
+    pad.pressure = 0;
+  }
+}
+
+function getStoneOverlap(stone) {
+  return (
+    player.x + player.width > stone.x &&
+    player.x < stone.x + stone.width &&
+    player.y + player.height > stone.y &&
+    player.y < stone.y + stone.height
+  );
+}
+
+function updateCounterweightSystem(deltaTime) {
+  if (levelTwo.failed) {
+    return;
+  }
+
+  counterweightSystem.pressurePads.forEach((pad, index) => {
+    const playerOnPad =
+      player.grounded &&
+      player.x + player.width > pad.x &&
+      player.x < pad.x + pad.width;
+    const targetPressure = playerOnPad ? 1 : 0;
+    pad.pressure +=
+      (targetPressure - pad.pressure) *
+      Math.min(1, deltaTime * 8);
+
+    const stone = counterweightSystem.stones[index];
+    stone.hitCooldown = Math.max(0, stone.hitCooldown - deltaTime);
+    stone.reboundTimer = Math.max(0, stone.reboundTimer - deltaTime);
+    stone.targetY =
+      playerOnPad && stone.reboundTimer === 0
+        ? 390
+        : stone.baseY;
+
+    const direction = stone.targetY > stone.y ? 1 : -1;
+    const distance = Math.abs(stone.targetY - stone.y);
+    const movement = Math.min(distance, stone.speed * deltaTime);
+    stone.y += direction * movement;
+
+    if (
+      stone.hitCooldown === 0 &&
+      getStoneOverlap(stone)
+    ) {
+      counterweightSystem.damage += 1;
+      stone.cracks = Math.min(3, stone.cracks + 1);
+      stone.hitCooldown = 1.35;
+      stone.reboundTimer = 1.1;
+      stone.targetY = stone.baseY;
+      player.velocityY = -330;
+      player.y -= 8;
+      player.x += player.x < stone.x ? -24 : 24;
+      playLatchTone("locked");
+
+      if (
+        counterweightSystem.damage >=
+        counterweightSystem.failureLimit
+      ) {
+        levelTwo.failed = true;
+        player.velocityX = 0;
+        player.velocityY = 0;
+      }
+    }
+  });
 }
 
 function attemptLatchActivation() {
