@@ -26,6 +26,7 @@ const levelOne = {
   objective: "Learn temperature, bending, and circuit control.",
   completed: false,
   stage: 0,
+  nextLatchIndex: 0,
 };
 
 const platforms = [
@@ -732,35 +733,35 @@ function updateCircuitLatches(deltaTime) {
   const currentTemperature =
     bimetallicAssembly.temperatureA;
   const currentAngle = bimetallicAssembly.bend;
+  const currentLatch =
+    circuitLatches[levelOne.nextLatchIndex];
 
   for (const latch of circuitLatches) {
-    const temperatureReached =
-      Math.abs(currentTemperature - latch.targetTemperature) <=
-      LATCH_TEMPERATURE_TOLERANCE;
-    const angleReached =
-      Math.abs(currentAngle - latch.targetAngle) <=
-      LATCH_ANGLE_TOLERANCE;
-
-    if (!latch.activated && temperatureReached && angleReached) {
-      latch.activated = true;
-      latch.feedback = 1;
-      playLatchTone("activated");
-    }
     latch.feedback = Math.max(0, latch.feedback - deltaTime * 2.2);
+  }
+
+  if (!currentLatch) {
+    return;
+  }
+
+  const temperatureReached =
+    Math.abs(currentTemperature - currentLatch.targetTemperature) <=
+    LATCH_TEMPERATURE_TOLERANCE;
+  const angleReached =
+    Math.abs(currentAngle - currentLatch.targetAngle) <=
+    LATCH_ANGLE_TOLERANCE;
+
+  if (temperatureReached && angleReached) {
+    currentLatch.activated = true;
+    currentLatch.feedback = 1;
+    levelOne.nextLatchIndex += 1;
+    playLatchTone("activated");
   }
 }
 
 function updateLevelOne() {
-  const activatedCount = circuitLatches.filter(
-    (latch) => latch.activated
-  ).length;
-
-  if (activatedCount === 0) {
-    levelOne.stage = 0;
-  } else if (activatedCount === 1) {
-    levelOne.stage = 1;
-  } else if (activatedCount === 2) {
-    levelOne.stage = 2;
+  if (levelOne.nextLatchIndex < circuitLatches.length) {
+    levelOne.stage = levelOne.nextLatchIndex;
   } else if (!puzzleState.gateSwitch.active) {
     levelOne.stage = 3;
   } else if (player.x < puzzleState.gate.x + puzzleState.gate.width) {
@@ -951,6 +952,9 @@ function drawCircuitLatches() {
 
   for (let index = 0; index < circuitLatches.length; index += 1) {
     const latch = circuitLatches[index];
+    const isNextLatch =
+      index === levelOne.nextLatchIndex &&
+      !latch.activated;
     const rowY = panelY + 30 + index * 20;
     const activeColor = latch.activated ? "#67d69b" : "#af6658";
     const feedbackScale =
@@ -978,7 +982,11 @@ function drawCircuitLatches() {
     context.font = "bold 10px Georgia";
     context.textAlign = "right";
     context.fillText(
-      latch.activated ? "ACTIVATED" : "LOCKED",
+      latch.activated
+        ? "ACTIVATED"
+        : isNextLatch
+          ? "NEXT / LOCKED"
+          : "LOCKED",
       panelX + panelWidth - 12,
       rowY + 4
     );
@@ -1027,6 +1035,14 @@ function drawPuzzlePlatforms(time) {
       hiddenPlatform.width,
       3
     );
+    context.fillStyle = "#d7b45a";
+    context.font = "bold 9px Georgia";
+    context.textAlign = "center";
+    context.fillText(
+      "EMBER UNLOCK",
+      hiddenPlatform.x + hiddenPlatform.width / 2,
+      hiddenPlatform.y - 10
+    );
   }
 
   const movablePlatform = puzzleState.movablePlatform;
@@ -1043,6 +1059,14 @@ function drawPuzzlePlatforms(time) {
     movablePlatform.y,
     movablePlatform.width,
     3
+  );
+  context.fillStyle = "#d7b45a";
+  context.font = "bold 9px Georgia";
+  context.textAlign = "center";
+  context.fillText(
+    "JADE PLATFORM",
+    movablePlatform.x + movablePlatform.width / 2,
+    movablePlatform.y - 10
   );
   context.strokeStyle = "rgba(216, 180, 90, 0.55)";
   context.lineWidth = 2;
@@ -1143,7 +1167,24 @@ function resetGame() {
   puzzleState.gate.open = false;
   levelOne.completed = false;
   levelOne.stage = 0;
+  levelOne.nextLatchIndex = 0;
   resetPlayer();
+}
+
+function drawStartingMarker(time) {
+  const pulse = 0.5 + Math.sin(time * 0.004) * 0.5;
+  context.save();
+  context.translate(PLAYER_SPAWN_X + PLAYER_WIDTH / 2, 486);
+  context.strokeStyle = `rgba(215, 180, 90, ${0.35 + pulse * 0.35})`;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.arc(0, 0, 26 + pulse * 4, Math.PI, Math.PI * 2);
+  context.stroke();
+  context.fillStyle = "#d7b45a";
+  context.font = "bold 10px Georgia";
+  context.textAlign = "center";
+  context.fillText("START", 0, -35);
+  context.restore();
 }
 
 function getActivePlatforms() {
@@ -1429,9 +1470,9 @@ function drawHud() {
   context.font = "12px Georgia";
 
   const tutorialSteps = [
-    "1. Heat or cool the jade node.",
-    "2. Match a latch temperature and bend.",
-    "3. Activate the Sun circuit latch.",
+    "1. Heat to 45 C / match -43 DEG.",
+    "2. Cool to 70 C / match -14 DEG.",
+    "3. Heat to 90 C / match 9 DEG.",
     "4. Toggle G to open the garden gate.",
     "5. Cross the garden gate.",
     "LEVEL COMPLETE",
@@ -1512,6 +1553,7 @@ function render(time) {
   drawFloweringTree(time);
   drawForegroundPlants(time);
   drawAtmosphericParticles(time);
+  drawStartingMarker(time);
   drawPlayer(time);
   drawHud();
   drawFailure();
