@@ -1030,86 +1030,86 @@ function getStoneOverlap(stone) {
   );
 }
 
-function updateCounterweightSystem(deltaTime) {
-  if (levelTwo.failed || levelTwo.completed) {
-    return;
+function updateLevelTwoAssembly(deltaTime) {
+  const selectedStrip =
+    levelTwoAssembly.strips[levelTwoAssembly.selectedStrip];
+  let operation = null;
+  if (input.heat) {
+    operation = "heating";
+  } else if (input.cool) {
+    operation = "cooling";
   }
 
-  function updateLevelTwoAssembly(deltaTime) {
-    const selectedStrip =
-      levelTwoAssembly.strips[levelTwoAssembly.selectedStrip];
-    let operation = null;
-    if (input.heat) {
-      operation = "heating";
-    } else if (input.cool) {
-      operation = "cooling";
-    }
-
-    if (operation === "heating") {
-      selectedStrip.temperature = clampTemperature(
-        selectedStrip.temperature + HEATING_RATE * deltaTime
-      );
-    } else if (operation === "cooling") {
-      selectedStrip.temperature = clampTemperature(
-        selectedStrip.temperature - COOLING_RATE * deltaTime
-      );
-    }
-
-    for (const strip of levelTwoAssembly.strips) {
-      strip.targetBend = Math.max(
-        -MAX_BEND_ANGLE,
-        Math.min(
-          MAX_BEND_ANGLE,
-          (strip.temperature - strip.referenceTemperature) *
-            BEND_PER_TEMPERATURE_DEGREE +
-            strip.angleOffset
-        )
-      );
-      strip.bend +=
-        (strip.targetBend - strip.bend) *
-        Math.min(1, deltaTime * 5);
-    }
-
-    const currentLatch =
-      levelTwoLatches[levelTwo.nextLatchIndex];
-    if (
-      currentLatch &&
-      levelTwoAssembly.selectedStrip === currentLatch.stripIndex &&
-      Math.abs(
-        selectedStrip.temperature - currentLatch.targetTemperature
-      ) <= LATCH_TEMPERATURE_TOLERANCE &&
-      Math.abs(selectedStrip.bend - currentLatch.targetAngle) <=
-        LATCH_ANGLE_TOLERANCE
-    ) {
-      currentLatch.activated = true;
-      currentLatch.feedback = 1;
-      levelTwo.nextLatchIndex += 1;
-      playLatchTone("activated");
-    }
-
-    for (const latch of levelTwoLatches) {
-      latch.feedback = Math.max(0, latch.feedback - deltaTime * 2.2);
-    }
-
-    levelTwoAssembly.bridgeActive = levelTwo.nextLatchIndex >= 1;
-    levelTwo.completed =
-      levelTwo.nextLatchIndex >= levelTwoLatches.length;
+  if (operation === "heating") {
+    selectedStrip.temperature = clampTemperature(
+      selectedStrip.temperature + HEATING_RATE * deltaTime
+    );
+  } else if (operation === "cooling") {
+    selectedStrip.temperature = clampTemperature(
+      selectedStrip.temperature - COOLING_RATE * deltaTime
+    );
   }
 
-  function cycleLevelTwoStrip() {
-    levelTwoAssembly.selectedStrip =
-      (levelTwoAssembly.selectedStrip + 1) %
-      levelTwoAssembly.strips.length;
+  for (const strip of levelTwoAssembly.strips) {
+    strip.targetBend = Math.max(
+      -MAX_BEND_ANGLE,
+      Math.min(
+        MAX_BEND_ANGLE,
+        (strip.temperature - strip.referenceTemperature) *
+          BEND_PER_TEMPERATURE_DEGREE +
+          strip.angleOffset
+      )
+    );
+    strip.bend +=
+      (strip.targetBend - strip.bend) *
+      Math.min(1, deltaTime * 5);
+  }
+
+  const currentLatch =
+    levelTwoLatches[levelTwo.nextLatchIndex];
+  if (
+    currentLatch &&
+    levelTwoAssembly.selectedStrip === currentLatch.stripIndex &&
+    Math.abs(
+      selectedStrip.temperature - currentLatch.targetTemperature
+    ) <= LATCH_TEMPERATURE_TOLERANCE &&
+    Math.abs(selectedStrip.bend - currentLatch.targetAngle) <=
+      LATCH_ANGLE_TOLERANCE
+  ) {
+    currentLatch.activated = true;
+    currentLatch.feedback = 1;
+    levelTwo.nextLatchIndex += 1;
     playLatchTone("activated");
   }
 
-  function adjustLevelTwoAngle(amount) {
-    const selectedStrip =
-      levelTwoAssembly.strips[levelTwoAssembly.selectedStrip];
-    selectedStrip.angleOffset = Math.max(
-      -35,
-      Math.min(35, selectedStrip.angleOffset + amount)
-    );
+  for (const latch of levelTwoLatches) {
+    latch.feedback = Math.max(0, latch.feedback - deltaTime * 2.2);
+  }
+
+  levelTwoAssembly.bridgeActive = levelTwo.nextLatchIndex >= 1;
+  levelTwo.completed =
+    levelTwo.nextLatchIndex >= levelTwoLatches.length;
+}
+
+function cycleLevelTwoStrip() {
+  levelTwoAssembly.selectedStrip =
+    (levelTwoAssembly.selectedStrip + 1) %
+    levelTwoAssembly.strips.length;
+  playLatchTone("activated");
+}
+
+function adjustLevelTwoAngle(amount) {
+  const selectedStrip =
+    levelTwoAssembly.strips[levelTwoAssembly.selectedStrip];
+  selectedStrip.angleOffset = Math.max(
+    -35,
+    Math.min(35, selectedStrip.angleOffset + amount)
+  );
+}
+
+function updateCounterweightSystem(deltaTime) {
+  if (levelTwo.failed || levelTwo.completed) {
+    return;
   }
 
   counterweightSystem.pressurePads.forEach((pad, index) => {
