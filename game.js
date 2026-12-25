@@ -1129,6 +1129,10 @@ function drawGate() {
   }
   context.fillStyle = "#d8c17a";
   context.fillRect(gate.x - 4, gate.y - 4, gate.width + 8, 8);
+  context.fillStyle = "#d7b45a";
+  context.font = "bold 10px Georgia";
+  context.textAlign = "center";
+  context.fillText("EXIT", gate.x + gate.width / 2, gate.y - 14);
 }
 
 function resetPlayer() {
@@ -1471,7 +1475,7 @@ function drawHud() {
 
   const tutorialSteps = [
     "1. Heat to 45 C / match -43 DEG.",
-    "2. Cool to 70 C / match -14 DEG.",
+    "2. Heat to 70 C / match -14 DEG.",
     "3. Heat to 90 C / match 9 DEG.",
     "4. Toggle G to open the garden gate.",
     "5. Cross the garden gate.",
