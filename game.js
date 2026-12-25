@@ -18,6 +18,8 @@ const HEATING_RATE = 28;
 const COOLING_RATE = 24;
 const BEND_PER_TEMPERATURE_DEGREE = 1.15;
 const MAX_BEND_ANGLE = 45;
+const LATCH_TEMPERATURE_TOLERANCE = 2.5;
+const LATCH_ANGLE_TOLERANCE = 2.5;
 
 const platforms = [
   { x: 0, y: 486, width: 550, height: 234 },
@@ -53,6 +55,32 @@ const thermalControl = {
   active: false,
   mode: "heating",
 };
+
+const circuitLatches = [
+  {
+    name: "EMBER",
+    targetTemperature: 45,
+    targetAngle: -42.55,
+    activated: false,
+    feedback: 0,
+  },
+  {
+    name: "JADE",
+    targetTemperature: 70,
+    targetAngle: -13.8,
+    activated: false,
+    feedback: 0,
+  },
+  {
+    name: "SUN",
+    targetTemperature: 90,
+    targetAngle: 9.2,
+    activated: false,
+    feedback: 0,
+  },
+];
+
+let audioContext = null;
 
 const input = {
   left: false,
@@ -599,6 +627,90 @@ function updateTemperatureSystem(deltaTime) {
     operation = thermalControl.mode;
   }
 
+  function getAudioContext() {
+    const AudioContextClass =
+      window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      return null;
+    }
+    if (!audioContext) {
+      audioContext = new AudioContextClass();
+    }
+    if (audioContext.state === "suspended") {
+      audioContext.resume();
+    }
+    return audioContext;
+  }
+
+  function playLatchTone(state) {
+    const contextForAudio = getAudioContext();
+    if (!contextForAudio) {
+      return;
+    }
+
+    const oscillator = contextForAudio.createOscillator();
+    const gain = contextForAudio.createGain();
+    const now = contextForAudio.currentTime;
+    const isActivated = state === "activated";
+
+    oscillator.type = isActivated ? "sine" : "square";
+    oscillator.frequency.setValueAtTime(isActivated ? 340 : 110, now);
+    oscillator.frequency.exponentialRampToValueAtTime(
+      isActivated ? 760 : 72,
+      now + 0.18
+    );
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(
+      isActivated ? 0.075 : 0.045,
+      now + 0.025
+    );
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+    oscillator.connect(gain);
+    gain.connect(contextForAudio.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.24);
+  }
+
+  function updateCircuitLatches(deltaTime) {
+    const currentTemperature =
+      bimetallicAssembly.temperatureA;
+    const currentAngle = bimetallicAssembly.bend;
+
+    for (const latch of circuitLatches) {
+      const temperatureReached =
+        Math.abs(currentTemperature - latch.targetTemperature) <=
+        LATCH_TEMPERATURE_TOLERANCE;
+      const angleReached =
+        Math.abs(currentAngle - latch.targetAngle) <=
+        LATCH_ANGLE_TOLERANCE;
+
+      if (!latch.activated && temperatureReached && angleReached) {
+        latch.activated = true;
+        latch.feedback = 1;
+        playLatchTone("activated");
+      }
+      latch.feedback = Math.max(0, latch.feedback - deltaTime * 2.2);
+    }
+  }
+
+  function attemptLatchActivation() {
+    const currentTemperature =
+      bimetallicAssembly.temperatureA;
+    const currentAngle = bimetallicAssembly.bend;
+    const hasMatchingLatch = circuitLatches.some((latch) => {
+      return (
+        Math.abs(currentTemperature - latch.targetTemperature) <=
+          LATCH_TEMPERATURE_TOLERANCE &&
+        Math.abs(currentAngle - latch.targetAngle) <=
+          LATCH_ANGLE_TOLERANCE
+      );
+    });
+    if (!hasMatchingLatch) {
+      playLatchTone("locked");
+    }
+  }
+
   if (operation === "heating") {
     bimetallicAssembly.temperatureA = clampTemperature(
       bimetallicAssembly.temperatureA +
@@ -736,6 +848,64 @@ function drawThermalMechanism(time) {
   context.restore();
 }
 
+function drawCircuitLatches() {
+  const panelX = 470;
+  const panelY = 516;
+  const panelWidth = 310;
+  const panelHeight = 92;
+
+  roundedRect(
+    panelX,
+    panelY,
+    panelWidth,
+    panelHeight,
+    10,
+    "rgba(10, 28, 29, 0.92)",
+    "#9bb69f",
+    2
+  );
+  context.fillStyle = "#d7b45a";
+  context.font = "bold 11px Georgia";
+  context.textAlign = "left";
+  context.fillText("CIRCUIT LATCHES", panelX + 14, panelY + 18);
+
+  for (let index = 0; index < circuitLatches.length; index += 1) {
+    const latch = circuitLatches[index];
+    const rowY = panelY + 30 + index * 20;
+    const activeColor = latch.activated ? "#67d69b" : "#af6658";
+    const feedbackScale =
+      latch.activated && latch.feedback > 0
+        ? 1 + latch.feedback * 0.55
+        : 1;
+
+    context.save();
+    context.translate(panelX + 25, rowY);
+    context.scale(feedbackScale, feedbackScale);
+    circle(0, 0, 6, activeColor, "#d5c890", 1);
+    context.restore();
+
+    context.fillStyle = latch.activated ? "#9be1b7" : "#c7c5b2";
+    context.font = "bold 10px Georgia";
+    context.fillText(latch.name, panelX + 40, rowY + 4);
+    context.fillStyle = "rgba(220, 230, 213, 0.72)";
+    context.font = "10px Georgia";
+    context.fillText(
+      `${latch.targetTemperature} C / ${Math.round(latch.targetAngle)} DEG`,
+      panelX + 112,
+      rowY + 4
+    );
+    context.fillStyle = latch.activated ? "#69d89d" : "#dc8474";
+    context.font = "bold 10px Georgia";
+    context.textAlign = "right";
+    context.fillText(
+      latch.activated ? "ACTIVATED" : "LOCKED",
+      panelX + panelWidth - 12,
+      rowY + 4
+    );
+    context.textAlign = "left";
+  }
+}
+
 function drawThermalBridge() {
   if (!thermalBridge.active) {
     return;
@@ -784,6 +954,10 @@ function resetGame() {
   thermalControl.mode = "heating";
   input.heat = false;
   input.cool = false;
+  for (const latch of circuitLatches) {
+    latch.activated = false;
+    latch.feedback = 0;
+  }
   resetPlayer();
 }
 
@@ -1050,6 +1224,7 @@ function render(time) {
   drawLantern(312, 420, 0.76, 1);
   drawLantern(970, 420, 0.76, 0.9);
   drawThermalMechanism(time);
+  drawCircuitLatches();
   drawBambooCluster(155, 588, false);
   drawBambooCluster(1108, 588, true);
   drawFloweringTree(time);
@@ -1070,6 +1245,7 @@ function frame(time) {
       : Math.min((time - previousFrameTime) / 1000, 0.033);
   previousFrameTime = time;
   updateBimetallicAssembly(deltaTime);
+  updateCircuitLatches(deltaTime);
   updatePlayer(deltaTime);
   render(time);
   window.requestAnimationFrame(frame);
@@ -1106,9 +1282,11 @@ window.addEventListener("keydown", (event) => {
   }
   if (key === "h") {
     input.heat = true;
+    attemptLatchActivation();
   }
   if (key === "c") {
     input.cool = true;
+    attemptLatchActivation();
   }
   if (key === "enter" && player.failed) {
     resetGame();
@@ -1174,6 +1352,7 @@ canvas.addEventListener("pointerdown", (event) => {
   canvas.setPointerCapture(event.pointerId);
   if (event.pointerType === "mouse") {
     if (isPointerOnThermalMechanism(event)) {
+      attemptLatchActivation();
       if (!thermalControl.active) {
         thermalControl.active = true;
         thermalControl.mode = "heating";
