@@ -1238,6 +1238,9 @@ function updateCounterweightSystem(deltaTime) {
     const distance = Math.abs(stone.targetY - stone.y);
     const movement = Math.min(distance, stone.speed * deltaTime);
     stone.y += direction * movement;
+    if (stone.y + stone.height > pad.y) {
+      stone.y = pad.y - stone.height;
+    }
 
     const stoneHit =
       stone.hitCooldown === 0 &&
@@ -1362,6 +1365,24 @@ function attemptLatchActivation() {
   if (!hasMatchingLatch) {
     playLatchTone("locked");
   }
+}
+
+function attemptLevelTwoLatchActivation() {
+  const currentLatch =
+    levelTwoLatches[levelTwo.nextLatchIndex];
+  const selectedStrip =
+    levelTwoAssembly.strips[levelTwoAssembly.selectedStrip];
+  const hasMatchingLatch =
+    currentLatch &&
+    currentLatch.stripIndex === levelTwoAssembly.selectedStrip &&
+    windTokens.filter((token) => token.collected).length >=
+      currentLatch.requiredTokens &&
+    Math.abs(
+      selectedStrip.temperature - currentLatch.targetTemperature
+    ) <= LATCH_TEMPERATURE_TOLERANCE &&
+    Math.abs(selectedStrip.bend - currentLatch.targetAngle) <=
+      LATCH_ANGLE_TOLERANCE;
+  playLatchTone(hasMatchingLatch ? "activated" : "locked");
 }
 
 function updateBimetallicAssembly(deltaTime) {
@@ -2757,10 +2778,14 @@ function frame(time) {
     updateCircuitLatches(deltaTime);
     updatePuzzlePlatforms(deltaTime);
   } else {
-    updateCounterweightSystem(deltaTime);
     updateWindSystem(deltaTime);
     updateLevelTwoAssembly(deltaTime);
+    updatePlayer(deltaTime);
+    updateCounterweightSystem(deltaTime);
     updateLevelTwoProgression(deltaTime);
+    render(time);
+    window.requestAnimationFrame(frame);
+    return;
   }
   updatePlayer(deltaTime);
   if (activeLevel === 1) {
@@ -3022,7 +3047,11 @@ canvas.addEventListener("pointerdown", (event) => {
   canvas.setPointerCapture(event.pointerId);
   if (event.pointerType === "mouse") {
     if (isPointerOnCircuitLatch(event)) {
-      attemptLatchActivation();
+      if (activeLevel === 2) {
+        attemptLevelTwoLatchActivation();
+      } else {
+        attemptLatchActivation();
+      }
     } else if (isPointerOnLevelTwoExit(event)) {
       toggleGateSwitch();
     } else if (
