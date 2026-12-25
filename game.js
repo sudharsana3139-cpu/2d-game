@@ -3096,85 +3096,6 @@ function drawPauseOverlay() {
     return;
   }
 
-  function drawMenuOverlay() {
-    if (interfaceState.state !== "menu") {
-      return;
-    }
-    context.fillStyle = "rgba(3, 10, 13, 0.78)";
-    context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-    roundedRect(335, 155, 610, 410, 22, "rgba(15, 32, 31, 0.97)", "#c9a95a", 2);
-    context.fillStyle = "#e2c470";
-    context.font = "bold 46px Georgia";
-    context.textAlign = "center";
-    context.fillText("IMPERIAL JADE TERRACE", 640, 245);
-    context.fillStyle = "#c8d2c3";
-    context.font = "20px Georgia";
-    context.fillText("Master thermal circuits across two garden levels.", 640, 292);
-    context.fillStyle = "rgba(220, 229, 213, 0.72)";
-    context.font = "15px Georgia";
-    context.fillText("A / D or arrows: move    W / Space: jump", 640, 330);
-    context.fillText("H / C: heat / cool    X: select strip", 640, 355);
-    drawInterfaceButton(menuButtons.play, "PLAY LEVEL 1", "#78b891");
-    drawInterfaceButton(menuButtons.levels, "LEVEL SELECT", "#d7b45a");
-  }
-
-  function drawLevelSelectionOverlay() {
-    if (interfaceState.state !== "level-selection") {
-      return;
-    }
-    context.fillStyle = "rgba(3, 10, 13, 0.78)";
-    context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-    roundedRect(290, 155, 700, 410, 22, "rgba(15, 32, 31, 0.97)", "#c9a95a", 2);
-    context.fillStyle = "#e2c470";
-    context.font = "bold 38px Georgia";
-    context.textAlign = "center";
-    context.fillText("SELECT A GARDEN LEVEL", 640, 238);
-    context.fillStyle = "#c8d2c3";
-    context.font = "16px Georgia";
-    context.fillText("Level 1 teaches thermal control.", 500, 385);
-    context.fillText("Level 2 combines all mechanics.", 780, 385);
-    drawInterfaceButton(menuButtons.levelOne, "LEVEL 1", "#78b891");
-    drawInterfaceButton(menuButtons.levelTwo, "LEVEL 2", "#d7b45a");
-    drawInterfaceButton(menuButtons.back, "BACK", "#9cae9f");
-  }
-
-  function drawVictoryOverlay() {
-    if (interfaceState.state !== "victory") {
-      return;
-    }
-    context.fillStyle = "rgba(3, 10, 13, 0.78)";
-    context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-    roundedRect(350, 245, 580, 230, 18, "rgba(15, 32, 31, 0.96)", "#c9a95a", 2);
-    context.fillStyle = "#e2c470";
-    context.font = "bold 38px Georgia";
-    context.textAlign = "center";
-    context.fillText("VICTORY", 640, 330);
-    context.fillStyle = "#c8d2c3";
-    context.font = "20px Georgia";
-    context.fillText("Both imperial gardens are restored.", 640, 377);
-    context.fillStyle = "#d5b35c";
-    context.font = "bold 18px Georgia";
-    context.fillText("PRESS R OR ENTER FOR MAIN MENU", 640, 424);
-  }
-
-  function drawGameOverOverlay() {
-    if (interfaceState.state !== "game-over") {
-      return;
-    }
-    context.fillStyle = "rgba(3, 10, 13, 0.78)";
-    context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-    roundedRect(350, 245, 580, 230, 18, "rgba(15, 32, 31, 0.96)", "#dc846f", 2);
-    context.fillStyle = "#e2c470";
-    context.font = "bold 38px Georgia";
-    context.textAlign = "center";
-    context.fillText("GAME OVER", 640, 330);
-    context.fillStyle = "#c8d2c3";
-    context.font = "20px Georgia";
-    context.fillText("The garden challenge has failed.", 640, 377);
-    context.fillStyle = "#d5b35c";
-    context.font = "bold 18px Georgia";
-    context.fillText("PRESS R TO RESTART    ENTER FOR MENU", 640, 424);
-  }
   context.fillStyle = "rgba(3, 10, 13, 0.72)";
   context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   roundedRect(430, 280, 420, 160, 18, "rgba(15, 32, 31, 0.96)", "#c9a95a", 2);
@@ -3185,6 +3106,86 @@ function drawPauseOverlay() {
   context.fillStyle = "#c8d2c3";
   context.font = "20px Georgia";
   context.fillText("Press P or Resume to continue.", 640, 392);
+}
+
+function drawMenuOverlay() {
+  if (interfaceState.state !== "menu") {
+    return;
+  }
+  context.fillStyle = "rgba(3, 10, 13, 0.78)";
+  context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  roundedRect(335, 155, 610, 410, 22, "rgba(15, 32, 31, 0.97)", "#c9a95a", 2);
+  context.fillStyle = "#e2c470";
+  context.font = "bold 46px Georgia";
+  context.textAlign = "center";
+  context.fillText("IMPERIAL JADE TERRACE", 640, 245);
+  context.fillStyle = "#c8d2c3";
+  context.font = "20px Georgia";
+  context.fillText("Master thermal circuits across two garden levels.", 640, 292);
+  context.fillStyle = "rgba(220, 229, 213, 0.72)";
+  context.font = "15px Georgia";
+  context.fillText("A / D or arrows: move    W / Space: jump", 640, 330);
+  context.fillText("H / C: heat / cool    X: select strip", 640, 355);
+  drawInterfaceButton(menuButtons.play, "PLAY LEVEL 1", "#78b891");
+  drawInterfaceButton(menuButtons.levels, "LEVEL SELECT", "#d7b45a");
+}
+
+function drawLevelSelectionOverlay() {
+  if (interfaceState.state !== "level-selection") {
+    return;
+  }
+  context.fillStyle = "rgba(3, 10, 13, 0.78)";
+  context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  roundedRect(290, 155, 700, 410, 22, "rgba(15, 32, 31, 0.97)", "#c9a95a", 2);
+  context.fillStyle = "#e2c470";
+  context.font = "bold 38px Georgia";
+  context.textAlign = "center";
+  context.fillText("SELECT A GARDEN LEVEL", 640, 238);
+  context.fillStyle = "#c8d2c3";
+  context.font = "16px Georgia";
+  context.fillText("Level 1 teaches thermal control.", 500, 385);
+  context.fillText("Level 2 combines all mechanics.", 780, 385);
+  drawInterfaceButton(menuButtons.levelOne, "LEVEL 1", "#78b891");
+  drawInterfaceButton(menuButtons.levelTwo, "LEVEL 2", "#d7b45a");
+  drawInterfaceButton(menuButtons.back, "BACK", "#9cae9f");
+}
+
+function drawVictoryOverlay() {
+  if (interfaceState.state !== "victory") {
+    return;
+  }
+  context.fillStyle = "rgba(3, 10, 13, 0.78)";
+  context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  roundedRect(350, 245, 580, 230, 18, "rgba(15, 32, 31, 0.96)", "#c9a95a", 2);
+  context.fillStyle = "#e2c470";
+  context.font = "bold 38px Georgia";
+  context.textAlign = "center";
+  context.fillText("VICTORY", 640, 330);
+  context.fillStyle = "#c8d2c3";
+  context.font = "20px Georgia";
+  context.fillText("Both imperial gardens are restored.", 640, 377);
+  context.fillStyle = "#d5b35c";
+  context.font = "bold 18px Georgia";
+  context.fillText("PRESS R OR ENTER FOR MAIN MENU", 640, 424);
+}
+
+function drawGameOverOverlay() {
+  if (interfaceState.state !== "game-over") {
+    return;
+  }
+  context.fillStyle = "rgba(3, 10, 13, 0.78)";
+  context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  roundedRect(350, 245, 580, 230, 18, "rgba(15, 32, 31, 0.96)", "#dc846f", 2);
+  context.fillStyle = "#e2c470";
+  context.font = "bold 38px Georgia";
+  context.textAlign = "center";
+  context.fillText("GAME OVER", 640, 330);
+  context.fillStyle = "#c8d2c3";
+  context.font = "20px Georgia";
+  context.fillText("The garden challenge has failed.", 640, 377);
+  context.fillStyle = "#d5b35c";
+  context.font = "bold 18px Georgia";
+  context.fillText("PRESS R TO RESTART    ENTER FOR MENU", 640, 424);
 }
 
 function drawLevelTwoHud() {
