@@ -21,6 +21,8 @@ const MAX_BEND_ANGLE = 45;
 const LATCH_TEMPERATURE_TOLERANCE = 2.5;
 const LATCH_ANGLE_TOLERANCE = 2.5;
 const COUNTERWEIGHT_FAILURE_LIMIT = 3;
+const WIND_GUST_INTERVAL = 8;
+const WIND_GUST_DURATION = 2.4;
 
 let activeLevel =
   new URLSearchParams(window.location.search).get("level") === "2"
@@ -44,6 +46,34 @@ const levelTwo = {
   name: "STONE COUNTERWEIGHTS",
   failed: false,
 };
+
+const windSystem = {
+  elapsed: 0,
+  gustActive: false,
+  gustTime: 0,
+  direction: 1,
+  strength: 0,
+  nextGust: WIND_GUST_INTERVAL,
+};
+
+const windTokens = [
+  {
+    x: 760,
+    y: 360,
+    width: 18,
+    height: 18,
+    velocityX: 0,
+    collected: false,
+  },
+  {
+    x: 965,
+    y: 340,
+    width: 18,
+    height: 18,
+    velocityX: 0,
+    collected: false,
+  },
+];
 
 const counterweightSystem = {
   damage: 0,
@@ -852,6 +882,20 @@ function resetCounterweightSystem() {
   for (const pad of counterweightSystem.pressurePads) {
     pad.pressure = 0;
   }
+  windSystem.elapsed = 0;
+  windSystem.gustActive = false;
+  windSystem.gustTime = 0;
+  windSystem.direction = 1;
+  windSystem.strength = 0;
+  windSystem.nextGust = WIND_GUST_INTERVAL;
+  windTokens[0].x = 760;
+  windTokens[0].y = 360;
+  windTokens[0].velocityX = 0;
+  windTokens[0].collected = false;
+  windTokens[1].x = 965;
+  windTokens[1].y = 340;
+  windTokens[1].velocityX = 0;
+  windTokens[1].collected = false;
 }
 
 function getStoneOverlap(stone) {
@@ -866,6 +910,61 @@ function getStoneOverlap(stone) {
 function updateCounterweightSystem(deltaTime) {
   if (levelTwo.failed) {
     return;
+  }
+
+  function updateWindSystem(deltaTime) {
+    if (activeLevel !== 2 || levelTwo.failed) {
+      return;
+    }
+
+    windSystem.elapsed += deltaTime;
+    if (
+      !windSystem.gustActive &&
+      windSystem.elapsed >= windSystem.nextGust
+    ) {
+      windSystem.gustActive = true;
+      windSystem.gustTime = 0;
+      windSystem.direction = windSystem.direction * -1;
+    }
+
+    if (windSystem.gustActive) {
+      windSystem.gustTime += deltaTime;
+      const fadeIn = Math.min(1, windSystem.gustTime / 0.45);
+      const fadeOut = Math.min(
+        1,
+        (WIND_GUST_DURATION - windSystem.gustTime) / 0.65
+      );
+      windSystem.strength =
+        Math.max(0, Math.min(fadeIn, fadeOut)) * 190;
+      if (windSystem.gustTime >= WIND_GUST_DURATION) {
+        windSystem.gustActive = false;
+        windSystem.strength = 0;
+        windSystem.nextGust =
+          windSystem.elapsed + WIND_GUST_INTERVAL;
+      }
+    }
+
+    for (const token of windTokens) {
+      if (token.collected) {
+        continue;
+      }
+
+      token.velocityX +=
+        windSystem.direction * windSystem.strength * deltaTime;
+      token.velocityX *= Math.pow(0.985, deltaTime * 60);
+      token.x += token.velocityX * deltaTime;
+      token.x = Math.max(680, Math.min(1190, token.x));
+
+      const playerOverlap =
+        player.x + player.width > token.x &&
+        player.x < token.x + token.width &&
+        player.y + player.height > token.y &&
+        player.y < token.y + token.height;
+      if (playerOverlap) {
+        token.collected = true;
+        playLatchTone("activated");
+      }
+    }
   }
 
   counterweightSystem.pressurePads.forEach((pad, index) => {
@@ -1326,6 +1425,95 @@ function drawCounterweightSystem(time) {
   }
 }
 
+function drawWindSystem(time) {
+  if (activeLevel !== 2) {
+    return;
+  }
+
+  const indicatorX = 1010;
+  const indicatorY = 118;
+  const direction = windSystem.direction;
+  const strengthRatio = windSystem.strength / 190;
+  const gustAlpha = windSystem.gustActive ? 0.55 + strengthRatio * 0.45 : 0.18;
+
+  roundedRect(
+    indicatorX - 82,
+    indicatorY - 34,
+    164,
+    68,
+    10,
+    "rgba(8, 20, 24, 0.78)",
+    "#738d7d",
+    1
+  );
+  context.fillStyle = "#d7b45a";
+  context.font = "bold 11px Georgia";
+  context.textAlign = "center";
+  context.fillText(
+    windSystem.gustActive ? "WIND GUST" : "WIND CALM",
+    indicatorX,
+    indicatorY - 12
+  );
+
+  context.strokeStyle = `rgba(186, 220, 212, ${gustAlpha})`;
+  context.lineWidth = 3;
+  context.lineCap = "round";
+  for (let row = 0; row < 3; row += 1) {
+    const startX = indicatorX - direction * 42;
+    const endX = indicatorX + direction * 42;
+    const y = indicatorY + row * 9;
+    context.beginPath();
+    context.moveTo(startX, y);
+    context.quadraticCurveTo(
+      indicatorX,
+      y - 8 + row * 2,
+      endX,
+      y
+    );
+    context.stroke();
+  }
+
+  context.fillStyle = `rgba(215, 180, 90, ${0.25 + strengthRatio * 0.65})`;
+  context.fillRect(
+    indicatorX - 46,
+    indicatorY + 23,
+    92 * strengthRatio,
+    4
+  );
+
+  const tokenCount = windTokens.filter((token) => token.collected).length;
+  context.fillStyle = "#d7b45a";
+  context.font = "bold 10px Georgia";
+  context.fillText(
+    `TOKENS ${tokenCount}/${windTokens.length}`,
+    indicatorX,
+    indicatorY + 48
+  );
+
+  for (const token of windTokens) {
+    if (token.collected) {
+      continue;
+    }
+
+    const floatY = Math.sin(time * 0.004 + token.x) * 4;
+    context.save();
+    context.translate(token.x + token.width / 2, token.y + floatY);
+    context.rotate(time * 0.001);
+    context.fillStyle = "#b9d7c3";
+    context.strokeStyle = "#d7b45a";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(0, -10);
+    context.lineTo(9, 0);
+    context.lineTo(0, 10);
+    context.lineTo(-9, 0);
+    context.closePath();
+    context.fill();
+    context.stroke();
+    context.restore();
+  }
+}
+
 function drawGateSwitch(time) {
   const gateSwitch = puzzleState.gateSwitch;
   const sunLatch = circuitLatches[2];
@@ -1767,6 +1955,7 @@ function drawLevelTwoHud() {
   context.textAlign = "right";
   context.fillText("A / D  MOVE    W / SPACE  JUMP", GAME_WIDTH - 32, 48);
   context.fillText("1: LEVEL 1    2: LEVEL 2    R: RESET", GAME_WIDTH - 32, 72);
+  context.fillText("WIND PUSHES TOKENS ONLY", GAME_WIDTH - 32, 96);
 }
 
 function drawLevelComplete() {
@@ -1857,6 +2046,7 @@ function render(time) {
   drawFloweringTree(time);
   drawForegroundPlants(time);
   drawAtmosphericParticles(time);
+  drawWindSystem(time);
   drawStartingMarker(time);
   drawPlayer(time);
   drawHud();
@@ -1880,6 +2070,7 @@ function frame(time) {
     updatePuzzlePlatforms(deltaTime);
   } else {
     updateCounterweightSystem(deltaTime);
+    updateWindSystem(deltaTime);
   }
   updatePlayer(deltaTime);
   if (activeLevel === 1) {
