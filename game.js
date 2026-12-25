@@ -2517,6 +2517,9 @@ function drawPlayer(time) {
 }
 
 function drawHud() {
+  drawPolishedHud();
+  return;
+
   if (activeLevel === 2) {
     drawLevelTwoHud();
     return;
@@ -2657,7 +2660,63 @@ function drawHud() {
         panelX + 18,
         panelY + 104
       );
+      context.fillStyle = "#dc846f";
+      context.fillText(
+        `COUNTERWEIGHT ${counterweightSystem.damage}/${counterweightSystem.failureLimit}`,
+        panelX + 18,
+        panelY + 116
+      );
     }
+
+    if (activeLevel === 2) {
+      const tokenCount =
+        windTokens.filter((token) => token.collected).length;
+      roundedRect(
+        panelX,
+        panelY + panelHeight + 10,
+        panelWidth,
+        88,
+        10,
+        "rgba(8, 20, 24, 0.82)",
+        "#738d7d",
+        1
+      );
+      context.fillStyle = "#d8c07c";
+      context.font = "bold 13px Georgia";
+      context.textAlign = "left";
+      context.fillText("GARDEN STATUS", panelX + 18, panelY + panelHeight + 32);
+      context.fillStyle = "#b9d7c3";
+      context.font = "bold 11px Georgia";
+      context.fillText(
+        `TOKENS ${tokenCount}/${windTokens.length}`,
+        panelX + 18,
+        panelY + panelHeight + 56
+      );
+      context.fillStyle = "#d7b45a";
+      context.fillText(
+        windSystem.gustActive
+          ? `WIND ${windSystem.direction > 0 ? "RIGHT" : "LEFT"}`
+          : "WIND CALM",
+        panelX + 18,
+        panelY + panelHeight + 78
+      );
+    }
+  }
+
+  function drawPauseOverlay() {
+    if (!interfaceState.paused) {
+      return;
+    }
+    context.fillStyle = "rgba(3, 10, 13, 0.72)";
+    context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    roundedRect(430, 280, 420, 160, 18, "rgba(15, 32, 31, 0.96)", "#c9a95a", 2);
+    context.fillStyle = "#e2c470";
+    context.font = "bold 36px Georgia";
+    context.textAlign = "center";
+    context.fillText("GAME PAUSED", 640, 350);
+    context.fillStyle = "#c8d2c3";
+    context.font = "20px Georgia";
+    context.fillText("Press P or Resume to continue.", 640, 392);
   }
 
   roundedRect(28, 26, 205, 58, 10, "rgba(8, 20, 24, 0.78)", "#738d7d", 1);
@@ -2906,6 +2965,7 @@ function render(time) {
   drawLevelComplete();
   drawCounterweightFailure();
   drawLevelTwoComplete();
+  drawPauseOverlay();
 
   context.fillStyle = "rgba(4, 13, 18, 0.18)";
   context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
@@ -2917,6 +2977,11 @@ function frame(time) {
       ? 0
       : Math.min((time - previousFrameTime) / 1000, 0.033);
   previousFrameTime = time;
+  if (interfaceState.paused) {
+    render(time);
+    window.requestAnimationFrame(frame);
+    return;
+  }
   if (activeLevel === 1) {
     updateBimetallicAssembly(deltaTime);
     updateCircuitLatches(deltaTime);
