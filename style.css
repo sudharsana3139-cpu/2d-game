@@ -22,8 +22,8 @@ body {
 }
 
 .game-shell {
-  width: min(100vw, 1280px);
-  height: min(100vh, 720px);
+  width: min(100vw, 1280px, calc(100vh * 16 / 9));
+  aspect-ratio: 16 / 9;
   padding: clamp(8px, 2vw, 24px);
 }
 
