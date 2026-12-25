@@ -2553,8 +2553,8 @@ function drawHud() {
     context.font = "11px Georgia";
     context.fillText(
       activeLevel === 1
-        ? "LEVEL 1 · BEGINNER GARDEN"
-        : "LEVEL 2 · IMPERIAL PRESSURE GARDEN",
+        ? "LEVEL 1 - BEGINNER GARDEN"
+        : "LEVEL 2 - IMPERIAL PRESSURE GARDEN",
       280,
       66
     );
